@@ -60,9 +60,19 @@
     justify-content: flex-end;
   }
 
-  .coach-bar__tools .btn--icon.is-on {
+  /* The chat's menu: reading the answers aloud, and saving the chat as a file, with the provider that answers at its top. */
+  .coach-menu {
+    min-width: 248px;
+  }
+
+  .coach-menu .menu__item:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  .coach-menu__tick {
+    margin-left: auto;
     color: var(--primary);
-    background: var(--primary-50);
   }
 
   /* ---------- The conversation: a wide column, centred on large screens, the full width on a laptop ---------- */
@@ -594,42 +604,84 @@
     color: var(--ink-2);
   }
 
-  .coach-home__focus {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px;
+  /* The home's one line of status: the exam, the weakest skill and the answers to review, each a text button. */
+  .coach-home__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px 22px;
+    margin: 0;
   }
 
-  .focus-card {
-    display: grid;
-    gap: 4px;
-    padding: 12px 14px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--canvas);
-    box-shadow: var(--shadow-sm);
-    text-align: left;
+  .coach-home__stat {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font-size: 15px;
     cursor: pointer;
   }
 
-  .focus-card:hover:not(:disabled) {
-    border-color: var(--primary);
-  }
-
-  .focus-card:disabled {
+  .coach-home__stat:disabled {
     cursor: default;
     opacity: 0.6;
   }
 
-  .focus-card__label {
+  .coach-home__stat:hover:not(:disabled) strong {
+    color: var(--primary-700);
+    text-decoration: underline;
+  }
+
+  .coach-home__stat-label {
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .coach-home__stat strong {
+    font-weight: 650;
+  }
+
+  /* A fold: a row that opens to show more. It is closed until it is opened, and its sign turns from + to minus. */
+  .home-fold {
+    border-top: 1px solid var(--line);
+  }
+
+  .home-fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 0;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .home-fold > summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .home-fold > summary::after {
+    content: '+';
+    margin-left: auto;
+    font-size: 18px;
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  .home-fold[open] > summary::after {
+    content: '\2212';
+  }
+
+  .home-fold__count {
     font-size: 13px;
     color: var(--muted);
   }
 
-  .focus-card__value {
-    font-size: 17px;
-    font-weight: 650;
-    color: var(--ink);
+  .home-fold > :not(summary) {
+    margin-bottom: 12px;
   }
 
   .coach-home__label {
@@ -890,12 +942,6 @@
     white-space: nowrap;
   }
 
-  .composer__hint {
-    margin-left: auto;
-    font-size: 12px;
-    color: var(--muted);
-    white-space: nowrap;
-  }
 
   .coach-send.btn--primary {
     flex: none;
@@ -948,18 +994,6 @@
   }
 
   /* ---------- Laptops and narrow windows: less chrome, the conversation keeps the room ---------- */
-  @media (max-width: 1100px) {
-    .coach-home__focus {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (max-width: 900px) {
-    .composer__hint {
-      display: none;
-    }
-  }
-
   @media (max-width: 760px) {
     .coach-bar {
       padding: 8px 14px;

@@ -1,8 +1,9 @@
-// The coach's home: what the learner is working on, the ways to work with the coach (the modes), a few questions to
-// start from, and the recent chats. It is what a learner sees before a chat starts.
+// The coach's home: one line about what the learner is working on, four ways to start, a few questions to start from, and
+// the recent chats. The other ways to work and the role-play scenes sit under folds that stay closed until they are
+// opened. It is what a learner sees before a chat starts.
 import type { ComponentType } from 'react';
 import { BookOpen, ListChecks, Languages, MessageCircle, Mic, PenLine, Radio, RefreshCw, Target, Users } from 'lucide-react';
-import { coachMode, COACH_MODES, type CoachModeId, type ModeIcon } from '../lib/coachModes';
+import { coachMode, COACH_MODES, type CoachMode, type CoachModeId, type ModeIcon } from '../lib/coachModes';
 import { LIVE_TALK_ENABLED } from '../lib/features';
 import { roleplayModeId, SCENARIOS } from '../lib/scenarios';
 import { tn } from '../lib/i18n';
@@ -22,6 +23,9 @@ const ICONS: Record<ModeIcon, ComponentType<{ 'aria-hidden'?: boolean }>> = {
   book: BookOpen,
   repeat: RefreshCw,
 };
+
+/** The ways to work shown at once. The others sit under "More ways to work", so the home is not a long list of choices. */
+const MAIN_MODES: readonly CoachModeId[] = ['chat', 'writing', 'speaking', 'exam'];
 
 export interface CoachHomeProps {
   level: Level;
@@ -65,8 +69,22 @@ export function CoachHome({
   const weakest = scored.length > 0 ? scored.reduce((low, skill) => ((skills[skill] ?? 0) < (skills[low] ?? 0) ? skill : low), scored[0]) : null;
   const days = examDate ? daysUntil(examDate) : null;
   const goalText = goal === 'toefl' ? t('the TOEFL iBT, target {score}', { score: targetScore }) : t('general English');
-  const freeMode = coachMode('chat');
-  const FreeIcon = ICONS[freeMode.icon];
+
+  const modeCard = (mode: CoachMode) => {
+    const Icon = ICONS[mode.icon];
+    return (
+      <button key={mode.id} type="button" className={`mode-card${mode.id === 'chat' ? ' mode-card--free' : ''}`} onClick={() => onMode(mode.id)} disabled={busy}>
+        <span className={`mode-card__icon mode-card__icon--${mode.icon}`}>
+          <Icon aria-hidden={true} />
+        </span>
+        <span className="mode-card__title">{t(mode.title)}</span>
+        <span className="mode-card__blurb">{t(mode.blurb)}</span>
+      </button>
+    );
+  };
+
+  const mainModes = MAIN_MODES.map((id) => coachMode(id));
+  const moreModes = COACH_MODES.filter((mode) => !MAIN_MODES.includes(mode.id) && (mode.id !== 'live' || LIVE_TALK_ENABLED));
 
   return (
     <section className="coach-home" aria-label={t('Your coach')}>
@@ -75,10 +93,10 @@ export function CoachHome({
         <p className="coach-home__lead">{t('Level {level}, studying for {goal}.', { level, goal: goalText })}</p>
       </div>
 
-      <div className="coach-home__focus">
-        <button type="button" className="focus-card" onClick={() => onNavigate('/exam')}>
-          <span className="focus-card__label">{examName || t('Your exam')}</span>
-          <span className="focus-card__value">
+      <div className="coach-home__status">
+        <button type="button" className="coach-home__stat" onClick={() => onNavigate('/exam')}>
+          <span className="coach-home__stat-label">{examName || t('Your exam')}</span>
+          <strong>
             {days === null
               ? t('Set a date')
               : days > 0
@@ -86,56 +104,32 @@ export function CoachHome({
                 : days === 0
                   ? t('Today')
                   : t('Passed')}
-          </span>
+          </strong>
         </button>
         <button
           type="button"
-          className="focus-card"
+          className="coach-home__stat"
           onClick={() => (weakest ? onNavigate(`/study/${weakest}`) : onNavigate('/study'))}
           disabled={busy}
         >
-          <span className="focus-card__label">{t('Weakest skill')}</span>
-          <span className="focus-card__value">
-            {weakest ? `${t(SKILL_LABEL[weakest])} · ${Math.round(skills[weakest] ?? 0)}` : t('Not tested yet')}
-          </span>
+          <span className="coach-home__stat-label">{t('Weakest skill')}</span>
+          <strong>{weakest ? `${t(SKILL_LABEL[weakest])} · ${Math.round(skills[weakest] ?? 0)}` : t('Not tested yet')}</strong>
         </button>
-        <button type="button" className="focus-card" onClick={() => onMode('review')} disabled={busy}>
-          <span className="focus-card__label">{t('Answers to review')}</span>
-          <span className="focus-card__value">{reviewCount}</span>
+        <button type="button" className="coach-home__stat" onClick={() => onMode('review')} disabled={busy}>
+          <span className="coach-home__stat-label">{t('Answers to review')}</span>
+          <strong>{reviewCount}</strong>
         </button>
       </div>
 
-      <div className="mode-grid">
-        <button type="button" className="mode-card mode-card--free" onClick={() => onMode(freeMode.id)} disabled={busy}>
-          <span className={`mode-card__icon mode-card__icon--${freeMode.icon}`}>
-            <FreeIcon aria-hidden={true} />
-          </span>
-          <span className="mode-card__title">{t(freeMode.title)}</span>
-          <span className="mode-card__blurb">{t(freeMode.blurb)}</span>
-        </button>
-        {COACH_MODES.filter((mode) => mode.id !== 'chat' && (mode.id !== 'live' || LIVE_TALK_ENABLED)).map((mode) => {
-          const Icon = ICONS[mode.icon];
-          return (
-            <button key={mode.id} type="button" className="mode-card" onClick={() => onMode(mode.id)} disabled={busy}>
-              <span className={`mode-card__icon mode-card__icon--${mode.icon}`}>
-                <Icon aria-hidden={true} />
-              </span>
-              <span className="mode-card__title">{t(mode.title)}</span>
-              <span className="mode-card__blurb">{t(mode.blurb)}</span>
-            </button>
-          );
-        })}
-      </div>
+      <div className="mode-grid">{mainModes.map(modeCard)}</div>
 
-      <div className="roleplay-grid">
-        {SCENARIOS.map((scene) => (
-          <button key={scene.id} type="button" className="roleplay-card" onClick={() => onMode(roleplayModeId(scene.id))} disabled={busy}>
-            <span className="roleplay-card__title">{t(scene.title)}</span>
-            <span className="roleplay-card__with">{t('With {who}', { who: t(scene.character) })}</span>
-            <span className="roleplay-card__goal">{t(scene.goal)}</span>
-          </button>
-        ))}
-      </div>
+      <details className="home-fold">
+        <summary>
+          <span className="coach-home__label">{t('More ways to work')}</span>
+          <span className="home-fold__count">{moreModes.length}</span>
+        </summary>
+        <div className="mode-grid">{moreModes.map(modeCard)}</div>
+      </details>
 
       {starters.length > 0 && (
         <div className="coach-home__ask">
@@ -148,6 +142,22 @@ export function CoachHome({
           </div>
         </div>
       )}
+
+      <details className="home-fold">
+        <summary>
+          <span className="coach-home__label">{t('Role-play scenes')}</span>
+          <span className="home-fold__count">{SCENARIOS.length}</span>
+        </summary>
+        <div className="roleplay-grid">
+          {SCENARIOS.map((scene) => (
+            <button key={scene.id} type="button" className="roleplay-card" onClick={() => onMode(roleplayModeId(scene.id))} disabled={busy}>
+              <span className="roleplay-card__title">{t(scene.title)}</span>
+              <span className="roleplay-card__with">{t('With {who}', { who: t(scene.character) })}</span>
+              <span className="roleplay-card__goal">{t(scene.goal)}</span>
+            </button>
+          ))}
+        </div>
+      </details>
 
       {recentChats.length > 0 && (
         <div className="coach-home__recent">

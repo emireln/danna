@@ -3,7 +3,7 @@
 // the same message box. A chat is named from its first question.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUp, AtSign, BookOpen, Download, FileText, History, Paperclip, Plus, Sparkles, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowUp, AtSign, BookOpen, Check, Download, Ellipsis, FileText, History, Paperclip, Plus, Square, Volume2, X } from 'lucide-react';
 import { AssistantReply, LearnerTurn, WritingReply } from '../components/CoachReply';
 import { CoachHome } from '../components/CoachHome';
 import { ChatHistory } from '../components/ChatHistory';
@@ -124,12 +124,15 @@ export function CoachScreen() {
   const [reviewKeys, setReviewKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [autoRead, setAutoRead] = useState(readAutoRead);
   const [showJump, setShowJump] = useState(false);
+  // The menu of less used actions in the chat's header: reading the answers aloud, and saving the chat as a file.
+  const [moreOpen, setMoreOpen] = useState(false);
   // A few questions for the home, picked again for each visit.
   const [starters, setStarters] = useState(() => pickStarters(STARTERS, STARTER_COUNT));
 
   const listRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const moreAnchor = useRef<HTMLDivElement>(null);
   // The chat on screen. A reply is saved to the chat it was asked in, even if the learner has moved on.
   const activeRef = useRef<string | null>(null);
   // The text of the files sent earlier in each chat, so a follow-up question can still use them.
@@ -237,6 +240,28 @@ export function CoachScreen() {
       cancelled = true;
     };
   }, [backend]);
+
+  // The menu belongs to one chat: moving to another chat closes it.
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [activeId]);
+
+  // The menu closes on a press outside it, and on Escape.
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const onPress = (event: MouseEvent) => {
+      if (!moreAnchor.current?.contains(event.target as Node)) setMoreOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    window.addEventListener('mousedown', onPress);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onPress);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [moreOpen]);
 
   // A search result that asks for a chat, while the coach is already open. The request is used once.
   useEffect(() => {
@@ -820,37 +845,61 @@ export function CoachScreen() {
               {t('Finish and score')}
             </button>
           )}
-          {ready && providerLabel && (
-            <span className="chip chip--ai">
-              <Sparkles aria-hidden="true" /> {providerLabel}
-            </span>
-          )}
-          <button
-            type="button"
-            className={`btn btn--ghost btn--icon${autoRead ? ' is-on' : ''}`}
-            onClick={toggleAutoRead}
-            aria-pressed={autoRead}
-            aria-label={autoRead ? t('Stop reading the answers aloud') : t('Read the answers aloud')}
-            title={autoRead ? t('Stop reading the answers aloud') : t('Read the answers aloud')}
-          >
-            {autoRead ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className="btn btn--ghost btn--icon"
-            onClick={exportChat}
-            disabled={!messages || messages.length === 0}
-            aria-label={t('Save this chat as a file')}
-            title={t('Save this chat as a file')}
-          >
-            <Download aria-hidden="true" />
-          </button>
           <button type="button" className="btn btn--ghost btn--sm" onClick={newChat} disabled={sending || !backend}>
             <Plus aria-hidden="true" /> {t('New chat')}
           </button>
           <button type="button" className="btn btn--ghost btn--sm" onClick={() => setHistoryOpen(true)} disabled={!backend}>
             <History aria-hidden="true" /> {t('History')}
           </button>
+          <div className="menu-anchor" ref={moreAnchor}>
+            <button
+              type="button"
+              className="btn btn--ghost btn--icon"
+              onClick={() => setMoreOpen((open) => !open)}
+              aria-haspopup="menu"
+              aria-expanded={moreOpen}
+              aria-label={t('More')}
+              title={t('More')}
+            >
+              <Ellipsis aria-hidden="true" />
+            </button>
+            {moreOpen && (
+              <div className="menu coach-menu" role="menu">
+                {ready && providerLabel && (
+                  <div className="menu__head">
+                    <span className="menu__name">{t('Answers from {provider}', { provider: providerLabel })}</span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="menu__item"
+                  role="menuitemcheckbox"
+                  aria-checked={autoRead}
+                  onClick={() => {
+                    toggleAutoRead();
+                    setMoreOpen(false);
+                  }}
+                >
+                  <Volume2 aria-hidden="true" />
+                  <span>{t('Read the answers aloud')}</span>
+                  {autoRead && <Check aria-hidden="true" className="coach-menu__tick" />}
+                </button>
+                <button
+                  type="button"
+                  className="menu__item"
+                  role="menuitem"
+                  disabled={!messages || messages.length === 0}
+                  onClick={() => {
+                    setMoreOpen(false);
+                    exportChat();
+                  }}
+                >
+                  <Download aria-hidden="true" />
+                  <span>{t('Save this chat as a file')}</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -949,7 +998,7 @@ export function CoachScreen() {
         </div>
       </div>
 
-      {showJump && (
+      {showJump && !showHome && (
         <button type="button" className="coach-jump" onClick={jumpToEnd} aria-label={t('Jump to the newest message')}>
           {t('Newest')}
         </button>
@@ -994,6 +1043,7 @@ export function CoachScreen() {
               onKeyDown={onKey}
               onPaste={onPaste}
               aria-label={t('Message your coach')}
+              title={t('Enter to send · Shift+Enter for a new line · Esc to stop')}
             />
             <div className="composer__bar">
               <div className="composer__tools">
@@ -1027,7 +1077,6 @@ export function CoachScreen() {
                 {voice.phase === 'recording' && <span className="composer__status">{t('Listening… press the microphone to stop.')}</span>}
                 {voice.phase === 'writing' && <span className="composer__status">{t('Writing down what you said…')}</span>}
               </div>
-              <span className="composer__hint">{t('Enter to send · Shift+Enter for a new line · Esc to stop')}</span>
               {sendButton}
             </div>
           </div>
