@@ -2110,3 +2110,13 @@ $$;
 
 revoke all on function public.storage_used_bytes() from public, anon, authenticated;
 grant execute on function public.storage_used_bytes() to service_role;
+
+-- danna migration 0030: where the tabs sit, kept on the profile (the same SQL as supabase/migrations/0030_tab_layout.sql).
+alter table public.profiles
+  add column if not exists tab_layout text not null default 'bottom';
+
+alter table public.profiles
+  drop constraint if exists profiles_tab_layout_check,
+  add constraint profiles_tab_layout_check check (tab_layout in ('bottom', 'top', 'sidebar'));
+
+grant update (tab_layout) on public.profiles to authenticated;

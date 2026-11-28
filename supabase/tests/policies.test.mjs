@@ -33,6 +33,7 @@ const migration0022Sql = await readFile(join(here, '..', 'migrations', '0022_v2_
 const migration0023Sql = await readFile(join(here, '..', 'migrations', '0023_release_2_0_0.sql'), 'utf8');
 const migration0028Sql = await readFile(join(here, '..', 'migrations', '0028_security_hardening.sql'), 'utf8');
 const migration0029Sql = await readFile(join(here, '..', 'migrations', '0029_storage_usage.sql'), 'utf8');
+const migration0030Sql = await readFile(join(here, '..', 'migrations', '0030_tab_layout.sql'), 'utf8');
 
 const ALICE = '11111111-1111-4111-8111-111111111111';
 const BOB = '22222222-2222-4222-8222-222222222222';
@@ -202,6 +203,26 @@ test('the look is one of two values, and only its owner can change it', async ()
   assert.equal(borrowed.affectedRows, 0);
   const kept = await as(db, ALICE, 'select ui_style from public.profiles where id = $1', [ALICE]);
   assert.equal(kept.rows[0].ui_style, 'playful');
+});
+
+test('the tabs are one of three layouts, and only the owner can change them', async () => {
+  const chosen = await as(db, ALICE, "update public.profiles set tab_layout = 'sidebar' where id = $1 returning tab_layout", [ALICE]);
+  assert.equal(chosen.rows[0].tab_layout, 'sidebar');
+
+  const unknown = await refused(as(db, ALICE, "update public.profiles set tab_layout = 'left' where id = $1", [ALICE]));
+  assert.equal(unknown.code, CHECK_FAILED);
+
+  const borrowed = await as(db, BOB, "update public.profiles set tab_layout = 'bottom' where id = $1", [ALICE]);
+  assert.equal(borrowed.affectedRows, 0);
+  const kept = await as(db, ALICE, 'select tab_layout from public.profiles where id = $1', [ALICE]);
+  assert.equal(kept.rows[0].tab_layout, 'sidebar');
+});
+
+test('migration 0030 runs on a current database, and again, without changing the tabs already chosen', async () => {
+  await db.exec(migration0030Sql);
+  await db.exec(migration0030Sql);
+  const kept = await as(db, ALICE, 'select tab_layout from public.profiles where id = $1', [ALICE]);
+  assert.equal(kept.rows[0].tab_layout, 'sidebar');
 });
 
 test('each run keeps its XP, and XP is never negative', async () => {
@@ -529,6 +550,7 @@ test('table and column privileges match what the app does', async () => {
   assert.equal(await column('authenticated', 'public.profiles', 'id', 'UPDATE'), false);
   assert.equal(await column('authenticated', 'public.profiles', 'xp', 'UPDATE'), true);
   assert.equal(await column('authenticated', 'public.profiles', 'ui_style', 'UPDATE'), true);
+  assert.equal(await column('authenticated', 'public.profiles', 'tab_layout', 'UPDATE'), true);
   assert.equal(await column('authenticated', 'public.shares', 'attempt_id', 'UPDATE'), false);
   assert.equal(await column('authenticated', 'public.shares', 'seen', 'UPDATE'), true);
   assert.equal(await column('authenticated', 'public.friendships', 'requester_id', 'UPDATE'), false);
