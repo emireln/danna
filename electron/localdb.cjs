@@ -42,10 +42,13 @@ const PROFILE_FIELDS = new Set([
   'last_active',
   'onboarding_done',
   'ui_style',
+  'tab_layout',
 ]);
 
 // The looks a profile can use. Must match LOOKS in src/lib/types.ts.
 const LOOKS = ['classic', 'playful'];
+// Where the tabs sit. Must match TAB_LAYOUTS in src/lib/types.ts.
+const TAB_LAYOUTS = ['bottom', 'top', 'sidebar'];
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
@@ -61,6 +64,7 @@ CREATE TABLE IF NOT EXISTS profile (
   level TEXT NOT NULL DEFAULT 'B1',
   goal TEXT NOT NULL DEFAULT 'english',
   ui_style TEXT NOT NULL DEFAULT 'classic',
+  tab_layout TEXT NOT NULL DEFAULT 'bottom',
   xp INTEGER NOT NULL DEFAULT 0,
   streak INTEGER NOT NULL DEFAULT 0,
   last_active TEXT,
@@ -220,6 +224,8 @@ function db() {
   }
   // The look (Classic or Playful) came with 2.0.0. A profile from before it keeps the Classic look.
   if (!profileColumns.includes('ui_style')) connection.exec("ALTER TABLE profile ADD COLUMN ui_style TEXT NOT NULL DEFAULT 'classic'");
+  // Where the tabs sit came with the sidebar. A profile from before it keeps the tabs under the screen, as they were.
+  if (!profileColumns.includes('tab_layout')) connection.exec("ALTER TABLE profile ADD COLUMN tab_layout TEXT NOT NULL DEFAULT 'bottom'");
   // The XP of each run came with 2.0.0, for the weekly league. Runs saved before it count as 0 in the league.
   const attemptColumns = connection.prepare('PRAGMA table_info(attempts)').all().map((column) => column.name);
   if (!attemptColumns.includes('xp')) connection.exec('ALTER TABLE attempts ADD COLUMN xp INTEGER NOT NULL DEFAULT 0');
@@ -301,6 +307,8 @@ function cleanProfileValue(key, value, current) {
       return GOALS.includes(value) ? value : current.goal;
     case 'ui_style':
       return LOOKS.includes(value) ? value : current.ui_style;
+    case 'tab_layout':
+      return TAB_LAYOUTS.includes(value) ? value : current.tab_layout;
     case 'xp':
       return Math.max(current.xp, clamp(value, 0, 10000000, current.xp));
     case 'streak':

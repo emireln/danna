@@ -137,6 +137,7 @@ function defaultProfile(): ProfileRow {
     avatar_color: '#2f6bff',
     goal: 'english',
     ui_style: 'classic',
+    tab_layout: 'bottom',
     target_score: 100,
     exam_date: null,
     exam_name: null,

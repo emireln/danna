@@ -148,6 +148,10 @@ async function scenario(backend) {
     await backend.updateProfile({ ui_style: 'playful' });
     return backend.updateProfile({ ui_style: 'neon' });
   });
+  await step('the tabs are kept, and an unknown layout is refused', async () => {
+    await backend.updateProfile({ tab_layout: 'sidebar' });
+    return backend.updateProfile({ tab_layout: 'sideways' });
+  });
 
   const attempt = {
     id: 'attempt-1',
@@ -372,6 +376,7 @@ test('the scenario really reaches the rules: the refusals and the clamps are in 
   assert.equal(find('an attempt is saved').value.score_pct, 100);
   assert.equal(find('xp grows').value.xp, 50);
   assert.equal(find('the look is kept, and an unknown look is refused').value.ui_style, 'playful');
+  assert.equal(find('the tabs are kept, and an unknown layout is refused').value.tab_layout, 'sidebar');
   assert.equal(find('an attempt is saved').value.xp, 37);
   assert.equal(find('the league counts the last seven days').value[0].week_xp, 25);
   assert.equal(find('a deck is made, and its name is trimmed').value.title, 'Travel words');

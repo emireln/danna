@@ -2,7 +2,7 @@
 // and tests/data-parity.test.mjs checks that both sides give the same answers, so the browser preview behaves
 // like the app. When a rule changes, change it in both places.
 import { userError } from '../bridge';
-import { CARD_STATES, DECK_COLOURS, GOALS, LEVELS, LOOKS, SKILLS, type AnswerRecord, type AttemptKind, type CardState, type DeckColour, type Goal, type Level, type LibraryKind, type LookId, type ProfileRow, type Skill, type TutorAttachment } from '../types';
+import { CARD_STATES, DECK_COLOURS, GOALS, LEVELS, LOOKS, SKILLS, TAB_LAYOUTS, type AnswerRecord, type AttemptKind, type CardState, type DeckColour, type Goal, type Level, type LibraryKind, type LookId, type ProfileRow, type Skill, type TabLayout, type TutorAttachment } from '../types';
 
 export const ATTEMPT_KINDS: readonly AttemptKind[] = ['diagnostic', 'lesson', 'checkpoint', 'mock', 'practice', 'review'];
 export const TEST_SKILLS: ReadonlyArray<Skill | 'mixed'> = [...SKILLS, 'mixed'];
@@ -50,6 +50,7 @@ export const isSkill = (value: unknown): value is Skill => (SKILLS as readonly u
 const isLevel = (value: unknown): value is Level => (LEVELS as readonly unknown[]).includes(value);
 const isGoal = (value: unknown): value is Goal => (GOALS as readonly unknown[]).includes(value);
 const isLook = (value: unknown): value is LookId => (LOOKS as readonly unknown[]).includes(value);
+const isTabLayout = (value: unknown): value is TabLayout => (TAB_LAYOUTS as readonly unknown[]).includes(value);
 
 /** Only the five skills are kept, each as a whole number from 0 to 100. */
 export function cleanSkills(scores: unknown): Partial<Record<Skill, number>> {
@@ -133,6 +134,7 @@ const PROFILE_FIELDS = [
   'last_active',
   'onboarding_done',
   'ui_style',
+  'tab_layout',
 ] as const;
 
 type ProfileField = (typeof PROFILE_FIELDS)[number];
@@ -162,6 +164,8 @@ function cleanProfileValue(key: ProfileField, value: unknown, current: ProfileRo
       return isGoal(value) ? value : current.goal;
     case 'ui_style':
       return isLook(value) ? value : current.ui_style;
+    case 'tab_layout':
+      return isTabLayout(value) ? value : current.tab_layout;
     case 'xp':
       // XP only grows: a lower value from an old copy never takes points away.
       return Math.max(current.xp, clampNumber(value, 0, 10_000_000, current.xp));

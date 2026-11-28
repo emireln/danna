@@ -1364,6 +1364,9 @@ export const APP_PT: Record<string, string> = {
   'Stop reading the answers aloud': 'Parar de ler as respostas em voz alta',
   'Read the answers aloud': 'Ler as respostas em voz alta',
   'Save this chat as a file': 'Salvar esta conversa em um arquivo',
+  'More': 'Mais',
+  'Answers from {provider}': 'Respostas de {provider}',
+  'More ways to work': 'Mais formas de trabalhar',
   'Write or attach what you want to work on, then send it.': 'Escreva ou anexe o que você quer trabalhar e envie.',
   'Jump to the newest message': 'Ir para a mensagem mais recente',
   'Listening… press the microphone to stop.': 'Ouvindo… toque no microfone para parar.',
@@ -1408,6 +1411,15 @@ export const APP_PT: Record<string, string> = {
   'Friendlier and bright: 3D buttons, quests and celebrations.': 'Mais amigável e colorido: botões 3D, missões e comemorações.',
   'Discontinued, it might have bugs': 'Descontinuado, pode ter bugs',
   'Your look is saved.': 'Seu visual foi salvo.',
+
+  // The tabs: Settings, and where they sit
+  'Tabs': 'Abas',
+  'Your tabs are saved to your account. Without an account they are kept on this device.': 'Suas abas são salvas na sua conta. Sem conta, elas ficam guardadas neste dispositivo.',
+  'At the bottom': 'Embaixo',
+  'The tabs sit under the screen, as on a phone.': 'As abas ficam embaixo da tela, como em um celular.',
+  'In a sidebar': 'Em uma barra lateral',
+  'Only icons, in a column at the left of the screen.': 'Só ícones, em uma coluna à esquerda da tela.',
+  'Your tabs are saved.': 'Suas abas foram salvas.',
 
   // The title bar (2.0.0)
   'XP': 'XP',

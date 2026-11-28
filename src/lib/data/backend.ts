@@ -76,6 +76,7 @@ export type ProfilePatch = Partial<
     | 'onboarding_done'
     | 'ai_salt'
     | 'ui_style'
+    | 'tab_layout'
   >
 >;
 
