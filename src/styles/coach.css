@@ -935,6 +935,11 @@
     min-width: 0;
   }
 
+  /* The send button is the last thing in the message box, on the right, whatever the tools on the left hold. */
+  .composer__bar > .coach-send {
+    margin-left: auto;
+  }
+
   .composer__status {
     margin-left: 6px;
     font-size: 13px;
