@@ -5,18 +5,14 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, BookOpen, Coffee, Globe, LogOut, Search, Settings, User, Users } from 'lucide-react';
 import { Avatar } from './ui';
-import { StreakFire } from './StreakFire';
 import { GlobalSearch } from './GlobalSearch';
 import { bridge, type WindowState } from '../lib/bridge';
-import { openSupport } from '../lib/support';
+import { openHub, openSupport } from '../lib/support';
 import { useT } from '../lib/i18n/react';
 import { useAuth } from '../state/auth';
 import { useAppData } from '../state/appData';
-import { activeStreak } from '../lib/progress';
+import { useTabLayout } from '../state/tabLayout';
 import { shownName } from '../lib/names';
-
-// The hub: the account page on the web. The title bar opens it in the browser, not in the app.
-const HUB_URL = 'https://hub.danna.run/';
 
 function useWindowControls() {
   const [maximized, setMaximized] = useState(false);
@@ -45,6 +41,7 @@ export function TitleBar() {
   const t = useT();
   const { status, mode, email, signOut } = useAuth();
   const { profile, incomingRequests, unseenShares, pictureUrl } = useAppData();
+  const { layout } = useTabLayout();
   const windows = useWindowControls();
   const [menuOpen, setMenuOpen] = useState(false);
   const [searching, setSearching] = useState(false);
@@ -68,18 +65,13 @@ export function TitleBar() {
   }, [menuOpen]);
 
   const showActions = status === 'in' && !location.pathname.startsWith('/play') && location.pathname !== '/setup';
+  const inSidebar = layout === 'sidebar';
   const own = profile?.display_name || profile?.username;
   const name = own ? shownName(own, t) : t('You');
   const friendBadge = incomingRequests + unseenShares;
-  const streak = profile ? activeStreak(profile) : 0;
   const go = (path: string) => {
     setMenuOpen(false);
     navigate(path);
-  };
-
-  const openHub = () => {
-    if (bridge) void bridge.openExternal(HUB_URL);
-    else window.open(HUB_URL, '_blank', 'noopener,noreferrer');
   };
 
   // Ctrl+K opens the search of the whole app, from any screen where the title bar has its actions.
@@ -107,7 +99,7 @@ export function TitleBar() {
           <button className="btn btn--icon" onClick={() => setSearching(true)} aria-label={t('Search')} title={t('Search')} data-tour="search">
             <Search />
           </button>
-          {mode === 'supabase' && (
+          {!inSidebar && mode === 'supabase' && (
             <Link
               to="/friends"
               className="btn btn--icon icon-wrap"
@@ -117,13 +109,16 @@ export function TitleBar() {
               {friendBadge > 0 && <span className="icon-badge">{friendBadge}</span>}
             </Link>
           )}
-          <Link to="/library" className="btn btn--icon icon-wrap" aria-label={t('My library')} data-tour="library">
-            <BookOpen />
-          </Link>
-          <button className="btn btn--icon" onClick={openHub} aria-label={t('Open the hub')} title={t('Open the hub')}>
-            <Globe />
-          </button>
-          <StreakFire days={streak} />
+          {!inSidebar && (
+            <Link to="/library" className="btn btn--icon icon-wrap" aria-label={t('My library')} data-tour="library">
+              <BookOpen />
+            </Link>
+          )}
+          {!inSidebar && (
+            <button className="btn btn--icon" onClick={openHub} aria-label={t('Open the hub')} title={t('Open the hub')}>
+              <Globe />
+            </button>
+          )}
 
           <div className="menu-anchor" ref={anchor}>
             <button

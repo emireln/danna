@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, type ComponentType } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { Bot, Home, Layers, LibraryBig } from 'lucide-react';
+import { BookOpen, Bot, Globe, Home, Layers, LibraryBig, Users } from 'lucide-react';
 import { useT } from '../lib/i18n/react';
+import { openHub } from '../lib/support';
+import { useAuth } from '../state/auth';
+import { useAppData } from '../state/appData';
 import { useTabLayout } from '../state/tabLayout';
 import { GuidedTour } from './Tour';
 import { ReminderSync } from './ReminderSync';
@@ -38,29 +41,70 @@ function BottomNav() {
   );
 }
 
-/** The same tabs as a column of icons at the left of the screen. Only the icons show; each keeps its name for a screen
- *  reader and as a tooltip. The guided tour still finds each one by its data-tour name. */
+/** The same tabs as a column of icons at the left of the screen, plus the title bar actions (Friends, Library, Hub)
+ *  tucked below them. Each button reveals a crisp hover popup indicator so the learner always knows what it opens. */
 function SideNav() {
   const t = useT();
+  const { mode } = useAuth();
+  const { incomingRequests, unseenShares } = useAppData();
+  const friendBadge = incomingRequests + unseenShares;
+
   return (
     <nav className="sidenav" aria-label={t('Main')}>
-      {TABS.map((tab) => {
-        const Icon = tab.icon;
-        const name = t(tab.label);
-        return (
+      <div className="sidenav__group">
+        {TABS.map((tab) => {
+          const Icon = tab.icon;
+          const name = t(tab.label);
+          return (
+            <NavLink
+              key={tab.to}
+              to={tab.to}
+              end={tab.end}
+              data-tour={tab.tour}
+              aria-label={name}
+              className={({ isActive }) => `sidenav__item ${isActive ? 'is-active' : ''}`}
+            >
+              <Icon aria-hidden={true} />
+              <span className="sidenav__tip" aria-hidden="true">
+                {name}
+              </span>
+            </NavLink>
+          );
+        })}
+      </div>
+
+      <div className="sidenav__utilities">
+        {mode === 'supabase' && (
           <NavLink
-            key={tab.to}
-            to={tab.to}
-            end={tab.end}
-            data-tour={tab.tour}
-            aria-label={name}
-            title={name}
+            to="/friends"
+            aria-label={friendBadge ? t('Friends, {count} waiting', { count: friendBadge }) : t('Friends')}
             className={({ isActive }) => `sidenav__item ${isActive ? 'is-active' : ''}`}
           >
-            <Icon aria-hidden={true} />
+            <Users aria-hidden={true} />
+            {friendBadge > 0 && <span className="sidenav__badge">{friendBadge}</span>}
+            <span className="sidenav__tip" aria-hidden="true">
+              {t('Friends')}
+            </span>
           </NavLink>
-        );
-      })}
+        )}
+        <NavLink
+          to="/library"
+          data-tour="library"
+          aria-label={t('My library')}
+          className={({ isActive }) => `sidenav__item ${isActive ? 'is-active' : ''}`}
+        >
+          <BookOpen aria-hidden={true} />
+          <span className="sidenav__tip" aria-hidden="true">
+            {t('My library')}
+          </span>
+        </NavLink>
+        <button type="button" className="sidenav__item" onClick={openHub} aria-label={t('Open the hub')}>
+          <Globe aria-hidden={true} />
+          <span className="sidenav__tip" aria-hidden="true">
+            {t('Open the hub')}
+          </span>
+        </button>
+      </div>
     </nav>
   );
 }

@@ -54,3 +54,16 @@ test('the flame shows its tier and colour, the day count, and nothing without a 
   assert.match(html(12), /aria-label="12 days streak"/);
   assert.match(html(12), />12</, 'the count is shown beside the flame');
 });
+
+test('StreakFlame renders an idle flame at zero days and tiered flames for active streaks', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { StreakFlame } = await server.ssrLoadModule('/src/components/StreakFire.tsx');
+  const html = (days) => renderToStaticMarkup(createElement(StreakFlame, { days }));
+
+  assert.match(html(0), /streak-flame--idle/);
+  assert.match(html(5), /streak-flame--ember/);
+  assert.match(html(250), /streak-flame--ruby/);
+  assert.match(html(600), /streak-flame--sapphire/);
+  assert.match(html(1200), /streak-flame--amethyst/);
+});

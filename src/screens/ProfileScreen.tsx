@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BookOpen, Camera, ChartColumn, ClipboardCheck, Flame, Image as ImageIcon, Pencil, Settings2, Shuffle, Target, Trash2, Zap } from 'lucide-react';
+import { BookOpen, Camera, ChartColumn, Image as ImageIcon, Pencil, Settings2, Shuffle, Trash2 } from 'lucide-react';
 import { Avatar, Empty, Field, FeatureCard, ProgressBar, SectionTitle, Sheet, Skeleton, Spinner } from '../components/ui';
+import { StreakFlame } from '../components/StreakFire';
 import { errorText } from '../lib/bridge';
 import { activeExamDate } from '../lib/exam';
 import { PictureError, prepareAvatar } from '../lib/avatar';
@@ -9,7 +10,7 @@ import { randomAvatarUrl } from '../lib/avatarPack';
 import { prepareBanner } from '../lib/banner';
 import { tn } from '../lib/i18n';
 import { useT } from '../lib/i18n/react';
-import { daysUntil, formatDate, levelInfo, timeAgo } from '../lib/progress';
+import { activeStreak, daysUntil, formatDate, levelInfo, timeAgo } from '../lib/progress';
 import { bandFor, toeflRange } from '../lib/scoring';
 import { SKILL_LABEL, type AttemptRow, type LeagueRow, type LessonProgressRow } from '../lib/types';
 import { LeagueCard } from '../components/LeagueCard';
@@ -18,7 +19,6 @@ import { LEAGUE_DAYS } from '../lib/league';
 import { SAVED_WORDS_NAMES } from '../lib/deck';
 import { achievementsOf, statsOf } from '../lib/achievements';
 import { effectiveProgress } from '../lib/roadmap';
-import { lookOf } from '../lib/look';
 import { shownName } from '../lib/names';
 import { useAuth } from '../state/auth';
 import { useAppData } from '../state/appData';
@@ -73,7 +73,6 @@ export function ProfileScreen() {
     () => [...effectiveProgress(lessons, profile?.level).values()],
     [lessons, profile?.level],
   );
-  const look = lookOf(profile);
   const { notify } = useToast();
   const [attempts, setAttempts] = useState<AttemptRow[] | null>(null);
   const [checks, setChecks] = useState<{ count: number; rows: AttemptRow[] } | null>(null);
@@ -133,6 +132,7 @@ export function ProfileScreen() {
 
   const name = shownName(profile.display_name || profile.username, t);
   const level = levelInfo(profile.xp);
+  const streak = activeStreak(profile);
   const diagnostics = checks?.rows ?? [];
   const best = diagnostics.reduce((max, attempt) => Math.max(max, attempt.predicted ?? 0), 0);
   const bestPercent = diagnostics.reduce((max, attempt) => Math.max(max, attempt.score_pct), 0);
@@ -247,109 +247,94 @@ export function ProfileScreen() {
       <input ref={fileInput} type="file" accept="image/*" hidden onChange={choosePicture} />
       <input ref={bannerInput} type="file" accept="image/*" hidden onChange={chooseBanner} />
 
-      <section className={`profile-hero${bannerUrl ? ' profile-hero--photo' : ''}`} aria-label={t('Your profile')}>
+      <section className="profile-card" aria-label={t('Your profile')}>
         <div
-          className="profile-hero__backdrop"
+          className={`profile-card__banner${bannerUrl ? ' profile-card__banner--photo' : ''}`}
           style={bannerUrl ? { backgroundImage: `url(${bannerUrl})` } : undefined}
-          aria-hidden="true"
-        />
-        <button className="profile-hero__banner-edit" onClick={() => setBannerOpen(true)} disabled={bannerBusy}>
-          <ImageIcon aria-hidden="true" />
-          {bannerUrl ? t('Edit banner') : t('Add banner')}
-        </button>
-
-        <div className="profile-hero__top">
-          <div className="profile-hero__who">
-            <div className="profile-hero__name">
-              <h1 className="profile-hero__title">{name}</h1>
-              <button
-                className="profile-hero__icon"
-                onClick={() => {
-                  setNameDraft(profile.display_name);
-                  setEditing(true);
-                }}
-                aria-label={t('Edit name')}
-                title={t('Edit name')}
-              >
-                <Pencil aria-hidden="true" />
-              </button>
-            </div>
-            <p className="profile-hero__meta">{mode === 'local' ? t('Kept on this device') : `@${profile.username} · ${email ?? ''}`}</p>
-            <div className="profile-hero__level">
-              <div className="row row--between level-row">
-                <span>{t('Level {level}', { level: level.level })}</span>
-                <span>{t('{into} / {span} XP', { into: level.into, span: level.span })}</span>
-              </div>
-              <ProgressBar value={level.percent} label={t('Level progress')} onBlue />
-            </div>
-          </div>
-
-          <div className="profile-hero__picture">
-            <Avatar name={name} seed={profile.id} size="lg" src={pictureUrl} />
-            <button
-              className="profile-hero__picture-edit"
-              onClick={() => setPictureOpen(true)}
-              disabled={pictureBusy}
-              aria-label={t('Edit picture')}
-              title={t('Edit picture')}
-            >
-              {pictureBusy ? <Spinner dark /> : <Pencil aria-hidden="true" />}
-            </button>
-          </div>
+        >
+          <button className="profile-card__banner-edit" onClick={() => setBannerOpen(true)} disabled={bannerBusy}>
+            <ImageIcon aria-hidden="true" />
+            {bannerUrl ? t('Edit banner') : t('Add banner')}
+          </button>
         </div>
 
-        <div className="profile-hero__stats">
-          <div className="profile-hero__stat">
-            {look === 'playful' && (
-              <span className="profile-hero__stat-icon" aria-hidden="true">
-                <Flame />
-              </span>
-            )}
-            <span className="profile-hero__value">{profile.streak}</span>
-            <span className="profile-hero__label">{t('Day streak')}</span>
+        <div className="profile-card__body">
+          <div className="profile-card__head">
+            <div className="profile-card__identity">
+              <div className="profile-card__picture">
+                <Avatar name={name} seed={profile.id} size="lg" src={pictureUrl} />
+                <button
+                  className="profile-card__picture-edit"
+                  onClick={() => setPictureOpen(true)}
+                  disabled={pictureBusy}
+                  aria-label={t('Edit picture')}
+                  title={t('Edit picture')}
+                >
+                  {pictureBusy ? <Spinner dark /> : <Pencil aria-hidden="true" />}
+                </button>
+              </div>
+
+              <div className="profile-card__who">
+                <div className="profile-card__name">
+                  <h1 className="profile-card__title">{name}</h1>
+                  <button
+                    className="profile-card__icon"
+                    onClick={() => {
+                      setNameDraft(profile.display_name);
+                      setEditing(true);
+                    }}
+                    aria-label={t('Edit name')}
+                    title={t('Edit name')}
+                  >
+                    <Pencil aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="profile-card__meta">
+                  {mode === 'local' ? t('Kept on this device') : `@${profile.username} · ${email ?? ''}`}
+                </p>
+              </div>
+            </div>
+
+            <div className="profile-card__level">
+              <div className="profile-card__level-row">
+                <span className="profile-card__level-badge">{t('Level {level}', { level: level.level })}</span>
+                <span className="profile-card__level-xp">{t('{into} / {span} XP', { into: level.into, span: level.span })}</span>
+              </div>
+              <ProgressBar value={level.percent} label={t('Level progress')} />
+            </div>
           </div>
-          <div className="profile-hero__stat">
-            {look === 'playful' && (
-              <span className="profile-hero__stat-icon" aria-hidden="true">
-                <Zap />
+
+          <div className="profile-card__stats">
+            <div className="profile-card__stat profile-card__stat--streak">
+              <span className="profile-card__value profile-card__value--streak">
+                <StreakFlame days={streak} />
+                <span>{streak}</span>
               </span>
-            )}
-            <span className="profile-hero__value">{profile.xp}</span>
-            <span className="profile-hero__label">{t('Total XP')}</span>
-          </div>
-          <div className="profile-hero__stat">
-            {look === 'playful' && (
-              <span className="profile-hero__stat-icon" aria-hidden="true">
-                <ClipboardCheck />
-              </span>
-            )}
-            <span className="profile-hero__value">{checks?.count ?? 0}</span>
-            <span className="profile-hero__label">{t('Level checks taken')}</span>
-          </div>
-          <div className="profile-hero__stat">
-            {profile.goal === 'toefl' ? (
-              <>
-                {look === 'playful' && (
-                  <span className="profile-hero__stat-icon" aria-hidden="true">
-                    <Target />
+              <span className="profile-card__label">{t('Day streak')}</span>
+            </div>
+            <div className="profile-card__stat">
+              <span className="profile-card__value">{profile.xp}</span>
+              <span className="profile-card__label">{t('Total XP')}</span>
+            </div>
+            <div className="profile-card__stat">
+              <span className="profile-card__value">{checks?.count ?? 0}</span>
+              <span className="profile-card__label">{t('Level checks taken')}</span>
+            </div>
+            <div className="profile-card__stat">
+              {profile.goal === 'toefl' ? (
+                <>
+                  <span className="profile-card__value">{best ? best : '—'}</span>
+                  <span className="profile-card__label">
+                    {best ? t('Best TOEFL estimate · {range}', { range: toeflRange(best).join('–') }) : t('Best TOEFL estimate')}
                   </span>
-                )}
-                <span className="profile-hero__value">{best ? best : '—'}</span>
-                <span className="profile-hero__label">
-                  {best ? t('Best TOEFL estimate · {range}', { range: toeflRange(best).join('–') }) : t('Best TOEFL estimate')}
-                </span>
-              </>
-            ) : (
-              <>
-                {look === 'playful' && (
-                  <span className="profile-hero__stat-icon" aria-hidden="true">
-                    <Target />
-                  </span>
-                )}
-                <span className="profile-hero__value">{diagnostics.length ? bandFor(bestPercent) : '—'}</span>
-                <span className="profile-hero__label">{t('Best level')}</span>
-              </>
-            )}
+                </>
+              ) : (
+                <>
+                  <span className="profile-card__value">{diagnostics.length ? bandFor(bestPercent) : '—'}</span>
+                  <span className="profile-card__label">{t('Best level')}</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </section>

@@ -425,6 +425,55 @@
     color: #fff;
   }
 
+  /* Profile card in Playful look: crisp 2px borders and solid bottom edge, zero glassmorphism. */
+  :root[data-look='playful'] .profile-card {
+    border: 2px solid var(--line-2);
+    border-radius: 22px;
+    box-shadow: 0 5px 0 var(--line-2);
+  }
+
+  :root[data-look='playful'] .profile-card__banner:not(.profile-card__banner--photo) {
+    background: linear-gradient(135deg, var(--hero-a) 0%, var(--hero-b) 100%);
+  }
+
+  :root[data-look='playful'] .profile-card__banner-edit {
+    border: 2px solid var(--line-2);
+    box-shadow: 0 3px 0 var(--line-2);
+    font-weight: 800;
+  }
+
+  :root[data-look='playful'] .profile-card__picture .avatar {
+    border: 5px solid var(--canvas);
+  }
+
+  :root[data-look='playful'] .profile-card__picture-edit,
+  :root[data-look='playful'] .profile-card__icon {
+    border: 2px solid var(--line-2);
+    box-shadow: 0 2px 0 var(--line-2);
+  }
+
+  :root[data-look='playful'] .profile-card__title {
+    font-weight: 900;
+  }
+
+  :root[data-look='playful'] .profile-card__level-badge {
+    border-radius: 8px;
+    background: var(--sun);
+    color: var(--sun-ink);
+    font-weight: 900;
+    box-shadow: 0 2px 0 var(--sun-edge);
+  }
+
+  :root[data-look='playful'] .profile-card__stat {
+    border: 2px solid var(--line-2);
+    border-radius: 14px;
+    box-shadow: 0 3px 0 var(--line-2);
+  }
+
+  :root[data-look='playful'] .profile-card__value {
+    font-weight: 900;
+  }
+
   /* Banners: the accent names keep their meaning, with the palette's colours. */
   :root[data-look='playful'] .banner {
     border-radius: var(--radius-lg);
