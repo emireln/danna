@@ -101,7 +101,7 @@ impl LiveManager {
 
         let model_for_task = initial_model.clone();
         let walk_models = chosen_model.is_none();
-        tokio::spawn(run_live_loop(
+        tauri::async_runtime::spawn(run_live_loop(
             app,
             key,
             model_for_task,

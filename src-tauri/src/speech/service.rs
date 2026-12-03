@@ -211,7 +211,7 @@ impl SpeechService {
         let jobs = self.jobs.clone();
         let cache = self.cache.clone();
 
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             run_speech_job(
                 app,
                 id.clone(),

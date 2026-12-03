@@ -1,8 +1,8 @@
 [package]
 name = "danna"
-version = "3.0.0"
+version = "3.0.1"
 description = "Danna: an English learning desktop app, from A1 to C1, with an optional TOEFL warm-up, AI tutoring, roadmaps and friends."
-authors = ["Danna"]
+authors = ["Emirln"]
 edition = "2021"
 default-run = "danna"
 

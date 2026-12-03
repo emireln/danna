@@ -50,7 +50,7 @@ impl UpdateManager {
             return;
         }
         let mgr = self.clone();
-        tokio::spawn(async move {
+        tauri::async_runtime::spawn(async move {
             tokio::time::sleep(Duration::from_secs(FIRST_CHECK_SECS)).await;
             loop {
                 let _ = mgr.check(&app).await;

@@ -13,6 +13,7 @@ const PACKAGE = join(root, 'package.json');
 const LOCK = join(root, 'package-lock.json');
 const TAURI_CONF = join(root, 'src-tauri', 'tauri.conf.json');
 const CARGO_TOML = join(root, 'src-tauri', 'Cargo.toml');
+const CARGO_LOCK = join(root, 'src-tauri', 'Cargo.lock');
 
 const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -44,6 +45,15 @@ function writeVersion(next) {
     const updated = cargo.replace(/^version = "[^"]+"$/m, `version = "${next}"`);
     writeFileSync(CARGO_TOML, updated);
   }
+
+  if (existsSync(CARGO_LOCK)) {
+    const lockfile = readFileSync(CARGO_LOCK, 'utf8');
+    const updated = lockfile.replace(
+      /(name = "danna"\r?\nversion = ")[^"]+(")/,
+      `$1${next}$2`,
+    );
+    writeFileSync(CARGO_LOCK, updated);
+  }
 }
 
 const argument = process.argv[2];
@@ -72,6 +82,7 @@ if (argument === 'minor' || argument === 'major') {
     const files = ['package.json', 'package-lock.json'];
     if (existsSync(TAURI_CONF)) files.push('src-tauri/tauri.conf.json');
     if (existsSync(CARGO_TOML)) files.push('src-tauri/Cargo.toml');
+    if (existsSync(CARGO_LOCK)) files.push('src-tauri/Cargo.lock');
     execFileSync('git', ['add', ...files], { cwd: root });
     console.log(`Version ${staged} -> ${next}`);
   }
