@@ -9,6 +9,7 @@ import { C1_UNITS } from './units/c1';
 import { A2_DEEP_UNITS, B1_DEEP_UNITS, B2_DEEP_UNITS, C1_DEEP_UNITS } from './units/deep';
 import { TOEFL_UNITS as TOEFL_TRACK } from './units/toefl';
 import { WORD_LESSONS } from './units/words';
+import { VISUAL_LESSONS } from './units/visual';
 import { practiceFor } from './units/practice';
 import { extraFor } from './units/extra';
 
@@ -68,13 +69,22 @@ function placeDeep(units: UnitDef[], deep: UnitDef[]): UnitDef[] {
   });
 }
 
-const GENERAL_UNITS = [A2_DEEP_UNITS, B1_DEEP_UNITS, B2_DEEP_UNITS, C1_DEEP_UNITS].reduce(placeDeep, [
-  ...A1_UNITS,
-  ...A2_UNITS,
-  ...B1_UNITS,
-  ...B2_UNITS,
-  ...C1_UNITS,
-]);
+function placeVisual(units: UnitDef[]): UnitDef[] {
+  return units.map((unit) => {
+    const visual = VISUAL_LESSONS[unit.id];
+    return visual ? { ...unit, lessons: [...unit.lessons, visual] } : unit;
+  });
+}
+
+const GENERAL_UNITS = placeVisual(
+  [A2_DEEP_UNITS, B1_DEEP_UNITS, B2_DEEP_UNITS, C1_DEEP_UNITS].reduce(placeDeep, [
+    ...A1_UNITS,
+    ...A2_UNITS,
+    ...B1_UNITS,
+    ...B2_UNITS,
+    ...C1_UNITS,
+  ]),
+);
 
 /** General English, A1 to C1, in order. */
 export const UNITS: UnitDef[] = numbered(complete(GENERAL_UNITS));

@@ -10,7 +10,7 @@ import { bundledTest, diagnosticTest } from '../content';
 import { errorText } from '../lib/bridge';
 import { playSound } from '../lib/sound';
 import { clearDraft, draftKey, localDrafts, readSessionDraft, writeSessionDraft } from '../lib/drafts';
-import { gradeChoice, gradeCloze, gradeReorder, shuffleWords } from '../lib/grading';
+import { gradeChoice, gradeCloze, gradeReorder, isWritingLongEnough, shuffleWords } from '../lib/grading';
 import { nextStreak, localDate } from '../lib/progress';
 import { tn } from '../lib/i18n';
 import { useT, type Translate } from '../lib/i18n/react';
@@ -70,7 +70,7 @@ function isAnswered(question: Question, state: ItemState, words: string[]): bool
     case 'reorder':
       return (state.order ?? []).length === words.length && words.length > 0;
     case 'writing':
-      return (state.text ?? '').trim().length > 0 && (state.feedback !== undefined || state.selfScore !== undefined);
+      return isWritingLongEnough(state.text ?? '') && (state.feedback !== undefined || state.selfScore !== undefined);
     case 'speaking':
       return state.feedback !== undefined || state.selfScore !== undefined;
   }
@@ -194,7 +194,21 @@ export function RunnerScreen() {
           skill: 'mixed',
           minutes: Math.max(2, rows.length),
           passages: uniquePassages(rows),
-          questions: rows.map((row) => ({ ...row.payload.question, id: row.item_key })),
+          questions: rows.map((row) => {
+            const base = row.payload.question;
+            const sep = row.item_key.indexOf(':');
+            const current =
+              sep > 0
+                ? bundledTest(row.item_key.slice(0, sep))?.questions.find((item) => item.id === row.item_key.slice(sep + 1))
+                : undefined;
+            if (!current) return { ...base, id: row.item_key };
+            return {
+              ...base,
+              ...(current.image && !base.image ? { image: current.image } : {}),
+              ...(base.type === 'cloze' && current.type === 'cloze' && current.hint && !base.hint ? { hint: current.hint } : {}),
+              id: row.item_key,
+            } as Question;
+          }),
         };
       }
       if (isDiagnostic) return diagnosticTest();

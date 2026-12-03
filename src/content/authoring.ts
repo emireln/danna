@@ -33,9 +33,9 @@ export function listen(prompt: string, transcript: string, options: string[], an
 }
 
 /** Text with blanks written as {{word}}. The learner types each missing word. */
-export function gap(text: string, explanation?: string): Draft {
+export function gap(text: string, explanation?: string, hint?: string): Draft {
   if (!/\{\{[^{}]+\}\}/.test(text)) throw new Error(`A gap item has no blank: ${text}`);
-  return { type: 'cloze', prompt: 'Fill in the gaps.', text, explanation };
+  return { type: 'cloze', prompt: 'Fill in the gaps.', text, explanation, hint };
 }
 
 /** A sentence whose words are shuffled for the learner, who puts them back in order. */
@@ -94,9 +94,9 @@ export function vocabulary(input: Omit<LessonInput, 'items' | 'skill'> & { words
     const wrong = [1, 2, 3].map((step) => meanings[(index + step) % meanings.length]);
     return mc(`What does “${word}” mean?`, [meaning, ...wrong], 0);
   });
-  input.words.slice(0, 4).forEach(([word, , example]) => {
+  input.words.slice(0, 4).forEach(([word, meaning, example]) => {
     if (!example.includes(`[${word}]`)) throw new Error(`The example for “${word}” must contain [${word}].`);
-    items.push(gap(example.replace(`[${word}]`, `{{${word}}}`)));
+    items.push(gap(example.replace(`[${word}]`, `{{${word}}}`), undefined, meaning));
   });
   return lesson({ ...input, skill: 'language', items });
 }

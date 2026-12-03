@@ -39,6 +39,8 @@ interface QuestionBase {
   passageId?: string;
   /** Transcript that is read aloud with the browser speech engine. */
   listen?: string;
+  /** Bundled scene image id (see src/lib/lessonArt.ts), shown above the question. */
+  image?: string;
 }
 
 export interface ChoiceQuestion extends QuestionBase {
@@ -51,6 +53,8 @@ export interface ChoiceQuestion extends QuestionBase {
 export interface ClozeQuestion extends QuestionBase {
   type: 'cloze';
   text: string;
+  /** Short clue shown above the sentence (e.g., the meaning of the missing word or grammar cue). */
+  hint?: string;
 }
 
 /** Words are shuffled for the learner; `answer` is the correct sentence. */

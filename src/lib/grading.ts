@@ -81,3 +81,55 @@ export function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/).length : 0;
 }
+
+/** Minimum trimmed characters required in a writing task before the learner can rate or submit it. */
+export const MIN_WRITING_CHARS = 20;
+
+export function isWritingLongEnough(text: string): boolean {
+  return text.trim().length >= MIN_WRITING_CHARS;
+}
+
+/**
+ * Computes the next revealed prefix for a cloze blank when the learner clicks the help button.
+ * - Multi-word answers reveal one additional word (and trailing space) per click until the last word, then reveal characters of the last word.
+ * - Single-word answers reveal ~25% more characters per click (at least 1).
+ * - Always leaves at least 1 character unrevealed for answers of length >= 2 so the learner still finishes typing the gap.
+ */
+export function nextClozeHint(answer: string, current: string, minReveal = 0): string {
+  const maxReveal = Math.max(minReveal, answer.length > 1 ? answer.length - 1 : answer.length);
+  if (maxReveal <= 0) return current;
+
+  // Find how many leading characters of `answer` already match `current` (case-insensitive).
+  let matched = 0;
+  const lowerAnswer = answer.toLowerCase();
+  const lowerCurrent = current.toLowerCase();
+  while (matched < maxReveal && matched < lowerCurrent.length && lowerCurrent[matched] === lowerAnswer[matched]) {
+    matched += 1;
+  }
+  const base = Math.max(minReveal, matched);
+  if (base >= maxReveal) return answer.slice(0, maxReveal);
+
+  // If the answer has spaces ahead of `base`, reveal up to the end of the next word (including the space).
+  const nextSpace = answer.indexOf(' ', base);
+  if (nextSpace !== -1 && nextSpace + 1 <= maxReveal) {
+    return answer.slice(0, nextSpace + 1);
+  }
+
+  // Otherwise reveal a chunk of characters from the remaining part of the word.
+  const remainingWord = answer.slice(base);
+  const step = Math.max(1, Math.ceil(remainingWord.length / 3));
+  const target = Math.min(maxReveal, base + step);
+  return answer.slice(0, target);
+}
+
+/** True when `nextClozeHint` can still reveal at least one more character of `answer`. */
+export function canRevealClozeHint(answer: string, current: string, minReveal = 0): boolean {
+  const maxReveal = Math.max(minReveal, answer.length > 1 ? answer.length - 1 : answer.length);
+  let matched = 0;
+  const lowerAnswer = answer.toLowerCase();
+  const lowerCurrent = current.toLowerCase();
+  while (matched < maxReveal && matched < lowerCurrent.length && lowerCurrent[matched] === lowerAnswer[matched]) {
+    matched += 1;
+  }
+  return Math.max(minReveal, matched) < maxReveal;
+}

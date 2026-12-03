@@ -99,7 +99,7 @@ test('plural forms follow the count in both languages', () => {
 // The texts the learner reads in the lessons and tests: titles, blurbs, prompts, explanations and rubrics.
 // Practice material stays in English on purpose (passages, sentences, transcripts, answer options), except the
 // options of a vocabulary question, which are word meanings.
-const LEARNER_FIELDS = new Set(['title', 'blurb', 'subtitle', 'prompt', 'explanation', 'rubric']);
+const LEARNER_FIELDS = new Set(['title', 'blurb', 'subtitle', 'prompt', 'explanation', 'rubric', 'hint']);
 // Names and labels that read the same in both languages.
 const SAME_IN_PORTUGUESE = /^Danna( \d[\d.]*)?$/;
 

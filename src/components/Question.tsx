@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { motion } from 'framer-motion';
-import { CircleCheck, Mic, Play, Sparkles, Square, Volume2, XCircle } from 'lucide-react';
+import { CircleCheck, Lightbulb, Mic, Play, Sparkles, Square, Volume2, XCircle } from 'lucide-react';
 import { errorText } from '../lib/bridge';
-import { parseCloze } from '../lib/grading';
+import { canRevealClozeHint, isWritingLongEnough, MIN_WRITING_CHARS, nextClozeHint, parseCloze } from '../lib/grading';
+import { lessonImage } from '../lib/lessonArt';
 import { extractJson, parseFeedback, speakingRequest, writingRequest, type Feedback } from '../lib/ai';
 import { useT } from '../lib/i18n/react';
 import { useAI } from '../state/ai';
@@ -44,6 +45,7 @@ type QuestionViewProps = SharedProps & { question: Question; passage?: Passage }
 
 export function QuestionView({ question, passage, ...shared }: QuestionViewProps) {
   const t = useT();
+  const scene = lessonImage(question.image);
   return (
     <>
       {passage && question.passageId === passage.id && (
@@ -51,6 +53,11 @@ export function QuestionView({ question, passage, ...shared }: QuestionViewProps
           <div className="q-passage__title">{t(passage.title)}</div>
           {passage.text}
         </div>
+      )}
+      {scene && (
+        <figure className="q-image">
+          <img src={scene.src} alt={t(scene.alt)} decoding="async" />
+        </figure>
       )}
       <h2 className="q-prompt">{t(question.prompt)}</h2>
       {question.listen && <ListenButton text={question.listen} />}
@@ -149,8 +156,10 @@ function ClozeBody({ question, state, reveal, locked, correctBlanks, onChange }:
   const t = useT();
   const segments = useMemo(() => parseCloze(question.text), [question.text]);
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
+  const focusedIndex = useRef<number | null>(null);
   const values = state.cloze ?? [];
-  const blankCount = segments.filter((segment) => segment.kind === 'blank').length;
+  const blanks = segments.filter((segment): segment is Extract<typeof segment, { kind: 'blank' }> => segment.kind === 'blank');
+  const blankCount = blanks.length;
 
   const setBlank = (index: number, prefix: string, typed: string) => {
     const next = Array.from({ length: blankCount }, (_, i) => values[i] ?? '');
@@ -158,47 +167,92 @@ function ClozeBody({ question, state, reveal, locked, correctBlanks, onChange }:
     onChange({ cloze: next });
   };
 
+  const hintableIndex = (() => {
+    const preferred = focusedIndex.current;
+    if (preferred !== null) {
+      const seg = blanks.find((item) => item.index === preferred);
+      if (seg && canRevealClozeHint(seg.answer, values[seg.index] ?? '', seg.reveal)) return seg.index;
+    }
+    const first = blanks.find((seg) => canRevealClozeHint(seg.answer, values[seg.index] ?? '', seg.reveal));
+    return first ? first.index : null;
+  })();
+
+  const revealHint = () => {
+    if (locked || hintableIndex === null) return;
+    const seg = blanks.find((item) => item.index === hintableIndex);
+    if (!seg) return;
+    const prefix = seg.answer.slice(0, seg.reveal);
+    const revealed = nextClozeHint(seg.answer, values[seg.index] ?? '', seg.reveal);
+    setBlank(seg.index, prefix, revealed.slice(prefix.length));
+    inputs.current[seg.index]?.focus();
+  };
+
   return (
-    <p className="cloze">
-      {segments.map((segment, position) => {
-        if (segment.kind === 'text') return <span key={`t${position}`}>{segment.value}</span>;
-        const prefix = segment.answer.slice(0, segment.reveal);
-        const remaining = segment.answer.length - segment.reveal;
-        const typed = (values[segment.index] ?? '').slice(prefix.length);
-        const status = reveal ? (correctBlanks?.[segment.index] ? 'blank--ok' : 'blank--bad') : '';
-        // A wrong gap shows its answer right after what was typed, so the box is only as wide as the typed text.
-        const wrong = Boolean(reveal && !correctBlanks?.[segment.index]);
-        return (
-          <span key={`b${segment.index}`} className={`blank ${status}`}>
-            {prefix && <span className="blank__prefix">{prefix}</span>}
-            <input
-              ref={(element) => {
-                inputs.current[segment.index] = element;
-              }}
-              value={typed}
-              disabled={locked}
-              maxLength={remaining}
-              autoComplete="off"
-              spellCheck={false}
-              aria-label={t('Blank {number}', { number: segment.index + 1 })}
-              style={{ width: `${(wrong ? Math.max(typed.length, 1) : remaining) + 0.6}ch` }}
-              onChange={(event) => {
-                // A phrase keeps its spaces, such as "would have"; only the spaces before the first letter are dropped.
-                const clean = event.target.value.replace(/^\s+/, '');
-                setBlank(segment.index, prefix, clean);
-                if (clean.length >= remaining) {
-                  const nextIndex = inputs.current.findIndex(
-                    (element, i) => i > segment.index && element !== null && !element.disabled,
-                  );
-                  inputs.current[nextIndex]?.focus();
-                }
-              }}
-            />
-            {wrong && <span className="blank__answer">{segment.answer}</span>}
+    <div className="stack--tight">
+      {question.hint && (
+        <p className="cloze-tip">
+          <Lightbulb size={16} aria-hidden="true" />
+          <span>
+            <strong>{t('Tip:')}</strong> {t(question.hint)}
           </span>
-        );
-      })}
-    </p>
+        </p>
+      )}
+      <p className="cloze">
+        {segments.map((segment, position) => {
+          if (segment.kind === 'text') return <span key={`t${position}`}>{segment.value}</span>;
+          const prefix = segment.answer.slice(0, segment.reveal);
+          const remaining = segment.answer.length - segment.reveal;
+          const typed = (values[segment.index] ?? '').slice(prefix.length);
+          const status = reveal ? (correctBlanks?.[segment.index] ? 'blank--ok' : 'blank--bad') : '';
+          // A wrong gap shows its answer right after what was typed, so the box is only as wide as the typed text.
+          const wrong = Boolean(reveal && !correctBlanks?.[segment.index]);
+          return (
+            <span key={`b${segment.index}`} className={`blank ${status}`}>
+              {prefix && <span className="blank__prefix">{prefix}</span>}
+              <input
+                ref={(element) => {
+                  inputs.current[segment.index] = element;
+                }}
+                value={typed}
+                disabled={locked}
+                maxLength={remaining}
+                autoComplete="off"
+                spellCheck={false}
+                aria-label={t('Blank {number}', { number: segment.index + 1 })}
+                style={{ width: `${(wrong ? Math.max(typed.length, 1) : remaining) + 0.6}ch` }}
+                onFocus={() => {
+                  focusedIndex.current = segment.index;
+                }}
+                onChange={(event) => {
+                  // A phrase keeps its spaces, such as "would have"; only the spaces before the first letter are dropped.
+                  const clean = event.target.value.replace(/^\s+/, '');
+                  setBlank(segment.index, prefix, clean);
+                  if (clean.length >= remaining) {
+                    const nextIndex = inputs.current.findIndex(
+                      (element, i) => i > segment.index && element !== null && !element.disabled,
+                    );
+                    inputs.current[nextIndex]?.focus();
+                  }
+                }}
+              />
+              {wrong && <span className="blank__answer">{segment.answer}</span>}
+            </span>
+          );
+        })}
+      </p>
+      {!reveal && (
+        <div className="cloze-actions">
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm"
+            onClick={revealHint}
+            disabled={locked || hintableIndex === null}
+          >
+            <Lightbulb size={15} aria-hidden="true" /> {t('Show hint')}
+          </button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -332,7 +386,9 @@ function WritingBody({ question, state, locked, onChange }: SharedProps & { ques
   const t = useT();
   const { ready, complete } = useAI();
   const text = state.text ?? '';
-  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  const trimmedLength = text.trim().length;
+  const readyToRate = isWritingLongEnough(text);
+  const words = trimmedLength ? text.trim().split(/\s+/).length : 0;
   const short = words < question.minWords;
   const graded = state.feedback !== undefined || state.selfScore !== undefined;
 
@@ -353,7 +409,7 @@ function WritingBody({ question, state, locked, onChange }: SharedProps & { ques
         className="input"
         rows={8}
         value={text}
-        disabled={locked || graded}
+        disabled={locked || (graded && readyToRate)}
         placeholder={t('Write your response here.')}
         aria-label={t('Your response')}
         onChange={(event) => onChange({ text: event.target.value })}
@@ -362,13 +418,24 @@ function WritingBody({ question, state, locked, onChange }: SharedProps & { ques
         <span className={`counter ${short ? 'is-short' : ''}`}>
           {t('{words} / {minWords} words', { words, minWords: question.minWords })}
         </span>
+        {!readyToRate && (
+          <span className="counter is-short">
+            {t('{count} / {min} characters minimum', { count: trimmedLength, min: MIN_WRITING_CHARS })}
+          </span>
+        )}
       </div>
       <Grader
         state={state}
         locked={locked}
         rubric={question.rubric}
-        canAi={ready && text.trim().length > 0}
-        aiHint={ready ? t('Write a response first.') : t('Connect an AI key in Settings to get feedback on your writing.')}
+        canRate={readyToRate}
+        rateHint={t('Write at least {min} characters to rate your answer.', { min: MIN_WRITING_CHARS })}
+        canAi={ready && readyToRate}
+        aiHint={
+          ready
+            ? t('Write at least {min} characters first.', { min: MIN_WRITING_CHARS })
+            : t('Connect an AI key in Settings to get feedback on your writing.')
+        }
         runAi={runAi}
         onChange={onChange}
       />
@@ -507,20 +574,22 @@ interface GraderProps {
   state: ItemState;
   locked: boolean;
   rubric: string[];
+  canRate?: boolean;
+  rateHint?: string;
   canAi: boolean;
   aiHint: string;
   runAi: () => Promise<Feedback>;
   onChange: (patch: ItemState) => void;
 }
 
-function Grader({ state, locked, rubric, canAi, aiHint, runAi, onChange }: GraderProps) {
+function Grader({ state, locked, rubric, canRate = true, rateHint, canAi, aiHint, runAi, onChange }: GraderProps) {
   const t = useT();
   const { notify } = useToast();
   const [busy, setBusy] = useState(false);
   const [selfMode, setSelfMode] = useState(false);
   const graded = state.feedback !== undefined || state.selfScore !== undefined;
 
-  if (graded) return <FeedbackCard state={state} />;
+  if (graded && canRate) return <FeedbackCard state={state} />;
 
   const requestAi = async () => {
     setBusy(true);
@@ -533,11 +602,13 @@ function Grader({ state, locked, rubric, canAi, aiHint, runAi, onChange }: Grade
     }
   };
 
+  const hint = !canRate && rateHint ? rateHint : !canAi ? aiHint : null;
+
   return (
     <div className="feedback-card">
       <div className="row row--between">
         <strong>{t('Get feedback')}</strong>
-        {!canAi && <span className="small muted">{aiHint}</span>}
+        {hint && <span className="small muted">{hint}</span>}
       </div>
       <div className="row row--wrap">
         {canAi && (
@@ -545,11 +616,11 @@ function Grader({ state, locked, rubric, canAi, aiHint, runAi, onChange }: Grade
             {busy ? <Spinner /> : <Sparkles />} {t('Get AI feedback')}
           </button>
         )}
-        <button className="btn btn--ghost btn--sm" onClick={() => setSelfMode(true)} disabled={locked}>
+        <button className="btn btn--ghost btn--sm" onClick={() => setSelfMode(true)} disabled={locked || !canRate}>
           {t('Rate it myself')}
         </button>
       </div>
-      {selfMode && (
+      {selfMode && canRate && (
         <div className="stack--tight">
           <ul>
             {rubric.map((criterion) => (
