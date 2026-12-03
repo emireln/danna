@@ -3,9 +3,10 @@
 // the same message box. A chat is named from its first question.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowUp, AtSign, BookOpen, Check, Download, Ellipsis, FileText, History, Paperclip, Plus, Square, Volume2, X } from 'lucide-react';
+import { ArrowUp, AtSign, BookOpen, Check, Download, Ellipsis, FileText, History, Paperclip, Plus, Sparkles, Square, Volume2, X } from 'lucide-react';
 import { AssistantReply, LearnerTurn, WritingReply } from '../components/CoachReply';
 import { CoachHome } from '../components/CoachHome';
+import { CoachQuizPanel, type ActiveCoachQuiz } from '../components/CoachQuizPanel';
 import { ChatHistory } from '../components/ChatHistory';
 import { MentionSheet } from '../components/MentionSheet';
 import { useVoiceInput, VoiceButton } from '../components/VoiceInput';
@@ -128,6 +129,9 @@ export function CoachScreen() {
   const [moreOpen, setMoreOpen] = useState(false);
   // A few questions for the home, picked again for each visit.
   const [starters, setStarters] = useState(() => pickStarters(STARTERS, STARTER_COUNT));
+  // Interactive quiz currently open in the split side panel, and a tick to refresh launch cards' live progress.
+  const [activeQuiz, setActiveQuiz] = useState<ActiveCoachQuiz | null>(null);
+  const [quizVersion, setQuizVersion] = useState(0);
 
   const listRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -179,6 +183,7 @@ export function CoachScreen() {
     async (id: string | null) => {
       activeRef.current = id;
       setActiveId(id);
+      setActiveQuiz(null);
       setFailure(null);
       stickToBottom.current = true;
       if (!id || !backend) {
@@ -271,8 +276,12 @@ export function CoachScreen() {
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key, location.pathname, navigate, openChat]);
 
-  // The newest message follows the list while the learner is at its end. A reply being written follows it too (followStream).
+  // The newest message follows the list while the learner is at its end. On the empty home screen, start at the top.
   useEffect(() => {
+    if (!messages?.length && !sending && !failure) {
+      if (listRef.current) listRef.current.scrollTop = 0;
+      return;
+    }
     if (stickToBottom.current) scrollToEnd();
   }, [messages?.length, sending, failure, activeId, scrollToEnd]);
 
@@ -418,7 +427,21 @@ export function CoachScreen() {
         if (summaryCounts && !result.aborted && isRoleplayMode(modeId)) void recordRoleplay(modeId, text);
         if (activeRef.current === chatId) {
           setMessages((list) => [...(list ?? []), row]);
-          if (!result.aborted) playSound('coach');
+          if (!result.aborted) {
+            playSound('coach');
+            const parsed = parseCoachReply(text);
+            const quizPartIndex = parsed.findIndex((part) => part.kind === 'exercise');
+            if (quizPartIndex !== -1) {
+              const part = parsed[quizPartIndex];
+              if (part.kind === 'exercise') {
+                setActiveQuiz({
+                  key: `${row.id}:${quizPartIndex}`,
+                  exercise: part.exercise,
+                  storeKey: profile ? draftKey(profile.id, `coach-exercise:${row.id}:${quizPartIndex}`) : null,
+                });
+              }
+            }
+          }
         }
         if (autoRead && !result.aborted && activeRef.current === chatId) speak(text);
       }
@@ -827,6 +850,29 @@ export function CoachScreen() {
   const continueStable = useStableCallback(continueReply);
   const editStable = useStableCallback(() => void editLast());
   const copyStable = useStableCallback(copyText);
+  const openQuizStable = useStableCallback((quiz: ActiveCoachQuiz) => setActiveQuiz(quiz));
+  const bumpQuizVersion = useCallback(() => setQuizVersion((value) => value + 1), []);
+
+  // The newest quiz in the open chat, so the header can offer a one-click button to reopen it if closed.
+  const latestQuiz = useMemo<ActiveCoachQuiz | null>(() => {
+    if (!messages || messages.length === 0) return null;
+    for (let i = messages.length - 1; i >= 0; i -= 1) {
+      const row = messages[i];
+      if (row.role !== 'assistant' || !row.content) continue;
+      const parts = parseCoachReply(row.content);
+      for (let partIndex = parts.length - 1; partIndex >= 0; partIndex -= 1) {
+        const part = parts[partIndex];
+        if (part.kind === 'exercise') {
+          return {
+            key: `${row.id}:${partIndex}`,
+            exercise: part.exercise,
+            storeKey: profile ? draftKey(profile.id, `coach-exercise:${row.id}:${partIndex}`) : null,
+          };
+        }
+      }
+    }
+    return null;
+  }, [messages, profile]);
 
   return (
     <div className="page page--coach coach">
@@ -835,6 +881,11 @@ export function CoachScreen() {
           <h1 className="coach-bar__title">{activeChat?.title || t('Coach')}</h1>
         </div>
         <div className="coach-bar__tools">
+          {latestQuiz && !activeQuiz && (
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setActiveQuiz(latestQuiz)}>
+              <Sparkles aria-hidden="true" /> {t('Open quiz')}
+            </button>
+          )}
           {isRoleplayMode(activeMode.id) && messages !== null && messages.length > 0 && (
             <button
               type="button"
@@ -903,195 +954,210 @@ export function CoachScreen() {
         </div>
       </header>
 
-      {!ready &&
-        (desktop ? (
-          <Notice tone="info">
-            {t('Add your AI key to start chatting with your coach.')}{' '}
-            <button type="button" className="btn btn--text" onClick={() => navigate('/settings/ai')}>
-              {t('Open settings')}
-            </button>
-          </Notice>
-        ) : (
-          <Notice tone="info">{t('The coach runs in the Danna desktop app, where your AI key is kept on this device.')}</Notice>
-        ))}
+      <div className={activeQuiz ? 'coach__workspace coach__workspace--split' : 'coach__workspace'}>
+        <div className="coach__pane">
+          {!ready &&
+            (desktop ? (
+              <Notice tone="info">
+                {t('Add your AI key to start chatting with your coach.')}{' '}
+                <button type="button" className="btn btn--text" onClick={() => navigate('/settings/ai')}>
+                  {t('Open settings')}
+                </button>
+              </Notice>
+            ) : (
+              <Notice tone="info">{t('The coach runs in the Danna desktop app, where your AI key is kept on this device.')}</Notice>
+            ))}
 
-      <div className="coach__scroll" ref={listRef} onScroll={onScroll} aria-live="polite">
-        <div className="coach__column">
-          {messages === null ? (
-            <Skeleton height={320} />
-          ) : showHome ? (
-            <CoachHome
-              level={profile?.level ?? 'B1'}
-              goal={profile?.goal ?? 'english'}
-              targetScore={profile?.target_score ?? 100}
-              examDate={activeExamDate(profile)}
-              examName={profile?.exam_name ?? null}
-              skills={skills}
-              reviewCount={reviews.length}
-              recentChats={recentChats}
-              starters={starters}
-              busy={busy || !ready}
-              onMode={startMode}
-              onOpenChat={openFromHistory}
-              onStarter={(text) => void send(text)}
-              onNavigate={navigate}
-            />
-          ) : (
-            <div className="coach__thread">
-              {showIntro && (
-                <section className="mode-intro" aria-label={modeTitle}>
-                  <p className="mode-intro__title">{modeTitle}</p>
-                  <p className="mode-intro__text">{t(activeMode.blurb)}</p>
-                  <p className="mode-intro__hint">{t('Write or attach what you want to work on, then send it.')}</p>
-                </section>
-              )}
-              {messages.map((message) =>
-                message.role === 'user' ? (
-                  <LearnerTurn
-                    key={message.id}
-                    text={message.content}
-                    editable={message.id === lastQuestionId}
-                    busy={busy}
-                    onCopy={copyStable}
-                    onEdit={editStable}
-                    attachments={message.attachments}
-                  />
-                ) : (
-                  message.content && (
-                    <AssistantReply
-                      key={message.id}
-                      id={message.id}
-                      text={message.content}
-                      latest={message.id === latestReplyId && !visibleLive}
-                      busy={busy}
-                      cut={cutReplies.has(message.id)}
-                      draftPrefix={profile ? draftKey(profile.id, `coach-exercise:${message.id}`) : null}
-                      reviewKeys={reviewKeys}
-                      onSend={sendAsText}
-                      onSaveWord={saveWordStable}
-                      onNavigate={navigate}
-                      onRegenerate={regenerateStable}
-                      onContinue={continueStable}
-                      onCopy={copyStable}
-                    />
-                  )
-                ),
-              )}
-              {visibleLive && <WritingReply store={liveText} reviewKeys={reviewKeys} onNavigate={navigate} onCopy={copyStable} onFollow={followStream} />}
-              {sending && !visibleLive && (
-                <div className="turn turn--coach" aria-label={t('Coach is typing')}>
-                  <span className="turn__avatar" aria-hidden="true">
-                    <span className="turn__mark" />
-                  </span>
-                  <div className="turn__body">
-                    <span className="typing" aria-hidden="true">
-                      <span />
-                      <span />
-                      <span />
-                    </span>
-                  </div>
+          <div className="coach__scroll" ref={listRef} onScroll={onScroll} aria-live="polite">
+            <div className="coach__column">
+              {messages === null ? (
+                <Skeleton height={320} />
+              ) : showHome ? (
+                <CoachHome
+                  level={profile?.level ?? 'B1'}
+                  goal={profile?.goal ?? 'english'}
+                  targetScore={profile?.target_score ?? 100}
+                  reviewCount={reviews.length}
+                  recentChats={recentChats}
+                  starters={starters}
+                  busy={busy || !ready}
+                  onMode={startMode}
+                  onOpenChat={openFromHistory}
+                  onStarter={(text) => void send(text)}
+                />
+              ) : (
+                <div className="coach__thread">
+                  {showIntro && (
+                    <section className="mode-intro" aria-label={modeTitle}>
+                      <p className="mode-intro__title">{modeTitle}</p>
+                      <p className="mode-intro__text">{t(activeMode.blurb)}</p>
+                      <p className="mode-intro__hint">{t('Write or attach what you want to work on, then send it.')}</p>
+                    </section>
+                  )}
+                  {messages.map((message) =>
+                    message.role === 'user' ? (
+                      <LearnerTurn
+                        key={message.id}
+                        text={message.content}
+                        editable={message.id === lastQuestionId}
+                        busy={busy}
+                        onCopy={copyStable}
+                        onEdit={editStable}
+                        attachments={message.attachments}
+                      />
+                    ) : (
+                      message.content && (
+                        <AssistantReply
+                          key={message.id}
+                          id={message.id}
+                          text={message.content}
+                          latest={message.id === latestReplyId && !visibleLive}
+                          busy={busy}
+                          cut={cutReplies.has(message.id)}
+                          draftPrefix={profile ? draftKey(profile.id, `coach-exercise:${message.id}`) : null}
+                          reviewKeys={reviewKeys}
+                          activeQuizKey={activeQuiz?.key ?? null}
+                          quizVersion={quizVersion}
+                          onOpenQuiz={openQuizStable}
+                          onSend={sendAsText}
+                          onSaveWord={saveWordStable}
+                          onNavigate={navigate}
+                          onRegenerate={regenerateStable}
+                          onContinue={continueStable}
+                          onCopy={copyStable}
+                        />
+                      )
+                    ),
+                  )}
+                  {visibleLive && <WritingReply store={liveText} reviewKeys={reviewKeys} onNavigate={navigate} onCopy={copyStable} onFollow={followStream} />}
+                  {sending && !visibleLive && (
+                    <div className="turn turn--coach" aria-label={t('Coach is typing')}>
+                      <span className="turn__avatar" aria-hidden="true">
+                        <span className="turn__mark" />
+                      </span>
+                      <div className="turn__body">
+                        <span className="typing" aria-hidden="true">
+                          <span />
+                          <span />
+                          <span />
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                  {failure && <Notice tone="error">{failure}</Notice>}
                 </div>
               )}
-              {failure && <Notice tone="error">{failure}</Notice>}
-            </div>
-          )}
-        </div>
-      </div>
-
-      {showJump && !showHome && (
-        <button type="button" className="coach-jump" onClick={jumpToEnd} aria-label={t('Jump to the newest message')}>
-          {t('Newest')}
-        </button>
-      )}
-
-      <div className={`coach__dock${dragOver ? ' is-over' : ''}`} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
-        <div className="coach__column">
-          {(pending.length > 0 || reading) && (
-            <div className="composer-files" aria-label={t('Files for this message')}>
-              {pending.map((file) => (
-                <span key={file.key} className={`file-chip file-chip--${file.kind}`}>
-                  {file.kind === 'image' ? (
-                    <img className="file-chip__thumb" src={file.preview} alt="" />
-                  ) : file.kind === 'library' ? (
-                    <BookOpen aria-hidden="true" />
-                  ) : (
-                    <FileText aria-hidden="true" />
-                  )}
-                  <span className="file-chip__name">{file.name}</span>
-                  <button type="button" className="file-chip__remove" onClick={() => removeFile(file.key)} aria-label={t('Remove {name}', { name: file.name })} title={t('Remove')}>
-                    <X aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-              {reading && (
-                <span className="file-chip file-chip--busy">
-                  <Spinner /> {t('Reading files…')}
-                </span>
-              )}
-              <span className="composer-files__count small muted">{t('{count} of {max} files', { count: pending.length, max: MAX_FILES })}</span>
-            </div>
-          )}
-          <div className="composer">
-            <textarea
-              ref={composerRef}
-              className="composer__input"
-              rows={1}
-              value={draft}
-              placeholder={t(activeMode.start === 'send' ? 'Ask your coach…' : activeMode.id === 'writing' ? 'Paste your text here…' : 'Ask your coach…')}
-              disabled={!ready || busy}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={onKey}
-              onPaste={onPaste}
-              aria-label={t('Message your coach')}
-              title={t('Enter to send · Shift+Enter for a new line · Esc to stop')}
-            />
-            <div className="composer__bar">
-              <div className="composer__tools">
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon"
-                  onClick={() => fileInput.current?.click()}
-                  disabled={!canAttach}
-                  aria-label={t('Attach files')}
-                  title={t('Attach files')}
-                >
-                  <Paperclip aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--ghost btn--icon"
-                  onClick={() => void openMention()}
-                  disabled={!canAttach}
-                  aria-label={t('Mention a library file')}
-                  title={t('Mention a library file')}
-                >
-                  <AtSign aria-hidden="true" />
-                </button>
-                <VoiceButton
-                  phase={voice.phase}
-                  supported={voice.supported}
-                  enabled={Boolean(ready && canTranscribe)}
-                  onStart={() => void voice.start()}
-                  onStop={voice.stop}
-                />
-                {voice.phase === 'recording' && <span className="composer__status">{t('Listening… press the microphone to stop.')}</span>}
-                {voice.phase === 'writing' && <span className="composer__status">{t('Writing down what you said…')}</span>}
-              </div>
-              {sendButton}
             </div>
           </div>
-          <input
-            ref={fileInput}
-            type="file"
-            multiple
-            accept={ACCEPT}
-            hidden
-            onChange={(event) => {
-              if (event.target.files) void addFiles(event.target.files);
-              event.target.value = '';
-            }}
-          />
+
+          {showJump && !showHome && (
+            <button type="button" className="coach-jump" onClick={jumpToEnd} aria-label={t('Jump to the newest message')}>
+              {t('Newest')}
+            </button>
+          )}
+
+          <div className={`coach__dock${dragOver ? ' is-over' : ''}`} onDragOver={onDragOver} onDragLeave={() => setDragOver(false)} onDrop={onDrop}>
+            <div className="coach__column">
+              {(pending.length > 0 || reading) && (
+                <div className="composer-files" aria-label={t('Files for this message')}>
+                  {pending.map((file) => (
+                    <span key={file.key} className={`file-chip file-chip--${file.kind}`}>
+                      {file.kind === 'image' ? (
+                        <img className="file-chip__thumb" src={file.preview} alt="" />
+                      ) : file.kind === 'library' ? (
+                        <BookOpen aria-hidden="true" />
+                      ) : (
+                        <FileText aria-hidden="true" />
+                      )}
+                      <span className="file-chip__name">{file.name}</span>
+                      <button type="button" className="file-chip__remove" onClick={() => removeFile(file.key)} aria-label={t('Remove {name}', { name: file.name })} title={t('Remove')}>
+                        <X aria-hidden="true" />
+                      </button>
+                    </span>
+                  ))}
+                  {reading && (
+                    <span className="file-chip file-chip--busy">
+                      <Spinner /> {t('Reading files…')}
+                    </span>
+                  )}
+                  <span className="composer-files__count small muted">{t('{count} of {max} files', { count: pending.length, max: MAX_FILES })}</span>
+                </div>
+              )}
+              <div className="composer">
+                <textarea
+                  ref={composerRef}
+                  className="composer__input"
+                  rows={1}
+                  value={draft}
+                  placeholder={t(activeMode.start === 'send' ? 'Ask your coach…' : activeMode.id === 'writing' ? 'Paste your text here…' : 'Ask your coach…')}
+                  disabled={!ready || busy}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onKeyDown={onKey}
+                  onPaste={onPaste}
+                  aria-label={t('Message your coach')}
+                  title={t('Enter to send · Shift+Enter for a new line · Esc to stop')}
+                />
+                <div className="composer__bar">
+                  <div className="composer__tools">
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--icon"
+                      onClick={() => fileInput.current?.click()}
+                      disabled={!canAttach}
+                      aria-label={t('Attach files')}
+                      title={t('Attach files')}
+                    >
+                      <Paperclip aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--ghost btn--icon"
+                      onClick={() => void openMention()}
+                      disabled={!canAttach}
+                      aria-label={t('Mention a library file')}
+                      title={t('Mention a library file')}
+                    >
+                      <AtSign aria-hidden="true" />
+                    </button>
+                    <VoiceButton
+                      phase={voice.phase}
+                      supported={voice.supported}
+                      enabled={Boolean(ready && canTranscribe)}
+                      onStart={() => void voice.start()}
+                      onStop={voice.stop}
+                    />
+                    {voice.phase === 'recording' && <span className="composer__status">{t('Listening… press the microphone to stop.')}</span>}
+                    {voice.phase === 'writing' && <span className="composer__status">{t('Writing down what you said…')}</span>}
+                  </div>
+                  {sendButton}
+                </div>
+              </div>
+              <input
+                ref={fileInput}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                hidden
+                onChange={(event) => {
+                  if (event.target.files) void addFiles(event.target.files);
+                  event.target.value = '';
+                }}
+              />
+            </div>
+          </div>
         </div>
+
+        {activeQuiz && (
+          <div className="coach__quiz">
+            <CoachQuizPanel
+              quiz={activeQuiz}
+              busy={busy || !ready}
+              onSend={sendAsText}
+              onClose={() => setActiveQuiz(null)}
+              onProgressChange={bumpQuizVersion}
+            />
+          </div>
+        )}
       </div>
 
       {historyOpen && (
