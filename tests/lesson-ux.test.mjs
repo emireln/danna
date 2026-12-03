@@ -73,9 +73,10 @@ test('every bundled cloze question across all paths has a non-empty tip (hint)',
   assert.deepEqual(missing, [], `cloze questions without a tip: ${missing.join(', ')}`);
 });
 
-test('every visual lesson exists across A1–C1 and every scene image resolves to a bundled WebP with PT-BR alt text', () => {
-  const visualIds = ['a1-u1-visual', 'a2-u1-visual', 'b1-u1-visual', 'b2-u1-visual', 'c1-u1-visual'];
-  for (const id of visualIds) {
+test('every unit across A1–C1 has a dynamic visual lesson and every scene resolves to a bundled WebP with PT-BR alt text', () => {
+  const seenImages = new Set();
+  for (const unit of content.UNITS) {
+    const id = `${unit.id}-visual`;
     const lesson = content.getLesson(id);
     assert.ok(lesson, `${id} exists on the roadmap`);
     assert.ok(lesson.questions.length >= 6, `${id} has at least 6 dynamic questions`);
@@ -84,8 +85,10 @@ test('every visual lesson exists across A1–C1 and every scene image resolves t
     for (const q of lesson.questions) {
       const scene = lessonArt.lessonImage(q.image);
       assert.ok(scene, `${q.id} resolves its bundled image (${q.image})`);
+      seenImages.add(q.image);
       assert.ok(Object.hasOwn(PT, scene.alt), `alt text for ${q.image} has a PT-BR translation`);
       assert.ok(existsSync(join(root, 'src', 'assets', 'lessons', `${q.image}.webp`)), `${q.image}.webp exists on disk`);
     }
   }
+  assert.equal(seenImages.size, 42, 'all 42 bundled scenes are used across the 21 units');
 });
