@@ -33,6 +33,7 @@ const session = {
   testId: 'mock-b1-reading-listening',
   index: 3,
   startedAt: 1_700_000_000_000,
+  elapsedSeconds: 95,
   items: { q1: { choice: 2 }, q2: { cloze: ['goes'] } },
   results: { q1: { id: 'q1', skill: 'reading', fraction: 1, response: 2 } },
   revealed: { q1: true },
@@ -93,4 +94,54 @@ test('a store that refuses or fails never stops a session', () => {
   assert.equal(drafts.readSessionDraft(null, 'k', session.testId, 10), null, 'no store at all');
   assert.doesNotThrow(() => drafts.writeSessionDraft(null, 'k', session));
   assert.equal(drafts.localDrafts(), null, 'outside the browser there is no local storage');
+});
+
+test('a draft keeps active elapsedSeconds, and legacy drafts without it resume from zero instead of wall-clock time', () => {
+  const store = memoryStore();
+  const legacy = { ...session };
+  delete legacy.elapsedSeconds;
+  store.setItem('legacy', JSON.stringify(legacy));
+  const readLegacy = drafts.readSessionDraft(store, 'legacy', session.testId, 10);
+  assert.ok(readLegacy, 'legacy draft without elapsedSeconds is still accepted');
+  assert.equal(drafts.draftElapsedSeconds(readLegacy), 0, 'legacy draft does not count hours spent away');
+
+  drafts.writeSessionDraft(store, 'current', session);
+  const readCurrent = drafts.readSessionDraft(store, 'current', session.testId, 10);
+  assert.equal(drafts.draftElapsedSeconds(readCurrent), 95);
+
+  store.setItem('negative-elapsed', JSON.stringify({ ...session, elapsedSeconds: -10 }));
+  assert.equal(drafts.readSessionDraft(store, 'negative-elapsed', session.testId, 10), null);
+});
+
+test('createSessionTimer runs only while inside the lesson and ignores away time or laptop sleep', () => {
+  const timer = drafts.createSessionTimer(0);
+  assert.equal(timer.running(), false);
+  assert.equal(timer.seconds(10_000), 0);
+
+  // Active inside the lesson for 3 seconds.
+  timer.start(1_000);
+  assert.equal(timer.running(), true);
+  assert.equal(timer.tick(2_000), 1);
+  assert.equal(timer.tick(3_000), 2);
+  timer.pause(4_000);
+  assert.equal(timer.running(), false);
+  assert.equal(timer.seconds(4_000), 3);
+
+  // User leaves the lesson for 100 hours (360,000,000 ms).
+  const hundredHoursLater = 4_000 + 100 * 3600 * 1000;
+  assert.equal(timer.seconds(hundredHoursLater), 3, 'paused timer never adds away time');
+
+  // User returns and spends 2 more active seconds.
+  timer.start(hundredHoursLater);
+  assert.equal(timer.tick(hundredHoursLater + 1_000), 4);
+  assert.equal(timer.tick(hundredHoursLater + 2_000), 5);
+
+  // Laptop sleeps for 18 hours while the lesson screen stays mounted: single huge tick is clamped to 1 s.
+  const eighteenHoursLater = hundredHoursLater + 2_000 + 18 * 3600 * 1000;
+  assert.equal(timer.tick(eighteenHoursLater), 6);
+
+  // Resetting to 0 starts fresh cleanly.
+  timer.reset(0, eighteenHoursLater);
+  assert.equal(timer.seconds(eighteenHoursLater), 0);
+  assert.equal(timer.tick(eighteenHoursLater + 1_000), 1);
 });

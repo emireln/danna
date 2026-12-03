@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, Check, Star, X } from 'lucide-react';
@@ -9,7 +9,16 @@ import { Fireworks } from '../components/Fireworks';
 import { bundledTest, diagnosticTest } from '../content';
 import { errorText } from '../lib/bridge';
 import { playSound } from '../lib/sound';
-import { clearDraft, draftKey, localDrafts, readSessionDraft, writeSessionDraft } from '../lib/drafts';
+import {
+  clearDraft,
+  createSessionTimer,
+  draftElapsedSeconds,
+  draftKey,
+  localDrafts,
+  readSessionDraft,
+  writeSessionDraft,
+  type SessionDraft,
+} from '../lib/drafts';
 import { gradeChoice, gradeCloze, gradeReorder, isWritingLongEnough, shuffleWords } from '../lib/grading';
 import { nextStreak, localDate } from '../lib/progress';
 import { tn } from '../lib/i18n';
@@ -152,6 +161,9 @@ export function RunnerScreen() {
   // True when this session was picked up from the draft kept on this device.
   const [resumed, setResumed] = useState(false);
   const startedAt = useRef(Date.now());
+  // Tracks active time inside the lesson only; pauses when leaving or hiding the window.
+  const sessionTimer = useRef(createSessionTimer(0));
+  const pendingDraft = useRef<{ key: string; draft: Omit<SessionDraft, 'elapsedSeconds'> } | null>(null);
   // The steps of one session's save, and the id its attempt gets, so a retry after a failure never writes twice.
   const steps = useRef<Steps>(createSteps());
   const attemptRef = useRef<string | null>(null);
@@ -160,6 +172,15 @@ export function RunnerScreen() {
   const loadedFor = useRef<string | null>(null);
   const drafts = useMemo(() => localDrafts(), []);
   const profileId = profile?.id ?? null;
+
+  const flushDraft = useCallback(() => {
+    const current = pendingDraft.current;
+    if (!current) return;
+    writeSessionDraft(drafts, current.key, {
+      ...current.draft,
+      elapsedSeconds: sessionTimer.current.seconds(),
+    });
+  }, [drafts]);
 
   useEffect(() => {
     let active = true;
@@ -172,7 +193,11 @@ export function RunnerScreen() {
     setRevealed({});
     setBlankMarks({});
     setResumed(false);
+    sessionTimer.current.pause();
+    sessionTimer.current.reset(0);
+    setElapsed(0);
     startedAt.current = Date.now();
+    pendingDraft.current = null;
     steps.current.reset();
     attemptRef.current = null;
     loadedFor.current = null;
@@ -245,6 +270,9 @@ export function RunnerScreen() {
         setResults(saved.results as Record<string, AnswerRecord>);
         setRevealed(saved.revealed);
         setBlankMarks(saved.blankMarks);
+        const savedSeconds = draftElapsedSeconds(saved);
+        sessionTimer.current.reset(savedSeconds);
+        setElapsed(savedSeconds);
         startedAt.current = saved.startedAt;
         setResumed(true);
       })
@@ -263,10 +291,11 @@ export function RunnerScreen() {
     const key = draftKey(profileId, location.pathname);
     const answered = index > 0 || Object.keys(results).length > 0 || Object.keys(items).length > 0;
     if (summary || !answered) {
+      pendingDraft.current = null;
       clearDraft(drafts, key);
       return;
     }
-    writeSessionDraft(drafts, key, {
+    const draftBase: Omit<SessionDraft, 'elapsedSeconds'> = {
       testId: test.id,
       index,
       startedAt: startedAt.current,
@@ -274,6 +303,11 @@ export function RunnerScreen() {
       results,
       revealed,
       blankMarks,
+    };
+    pendingDraft.current = { key, draft: draftBase };
+    writeSessionDraft(drafts, key, {
+      ...draftBase,
+      elapsedSeconds: sessionTimer.current.seconds(),
     });
   }, [test, profileId, drafts, location.pathname, summary, index, items, results, revealed, blankMarks]);
 
@@ -290,11 +324,37 @@ export function RunnerScreen() {
   // A word order that was wrong stays open for another check: the words are moved, and the first try is the one that counts.
   const retrying = Boolean(question && learn && question.type === 'reorder' && results[question.id] && !revealed[question.id]);
 
+  // Runs the clock only while the learner is actively inside this lesson and the window is visible.
   useEffect(() => {
-    if (summary) return undefined;
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)), 1000);
-    return () => window.clearInterval(timer);
-  }, [summary]);
+    if (!test || summary || confirmLeave) {
+      sessionTimer.current.pause();
+      return undefined;
+    }
+    if (!document.hidden) sessionTimer.current.start();
+    const onVisibility = () => {
+      if (document.hidden) {
+        sessionTimer.current.pause();
+        setElapsed(sessionTimer.current.seconds());
+        flushDraft();
+      } else {
+        sessionTimer.current.start();
+      }
+    };
+    const onHide = () => {
+      sessionTimer.current.pause();
+      flushDraft();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onHide);
+    const interval = window.setInterval(() => setElapsed(sessionTimer.current.tick()), 1000);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onHide);
+      sessionTimer.current.pause();
+      flushDraft();
+    };
+  }, [test, summary, confirmLeave, flushDraft]);
 
   const update = (patch: ItemState) => {
     if (!question) return;
@@ -311,7 +371,9 @@ export function RunnerScreen() {
       const skills = skillPercents(answers);
       const pct = overallPercent(skills);
       const correct = answers.filter((answer) => answer.fraction >= 1).length;
-      const duration = Math.round((Date.now() - startedAt.current) / 1000);
+      sessionTimer.current.pause();
+      const duration = sessionTimer.current.seconds();
+      setElapsed(duration);
       const predicted = test.kind === 'diagnostic' || test.kind === 'mock' ? toeflEstimate(pct) : null;
       const bonus =
         test.kind === 'diagnostic' ? XP.diagnostic : test.kind === 'checkpoint' ? XP.checkpoint : test.kind === 'lesson' ? XP.lesson : 0;
@@ -407,6 +469,7 @@ export function RunnerScreen() {
         }),
       );
 
+      pendingDraft.current = null;
       setSummary({
         kind: test.kind,
         title: test.title,
@@ -496,7 +559,10 @@ export function RunnerScreen() {
     setResults({});
     setRevealed({});
     setBlankMarks({});
+    sessionTimer.current.reset(0);
+    setElapsed(0);
     startedAt.current = Date.now();
+    pendingDraft.current = null;
     setResumed(false);
   };
 

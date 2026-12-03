@@ -14,12 +14,82 @@ export interface SessionDraft {
   testId: string;
   /** The question the learner is on. */
   index: number;
-  /** When the session started, so the timer carries on from where it was. */
+  /** When the session was first opened. Kept for compatibility with earlier drafts. */
   startedAt: number;
+  /** Active seconds spent inside the session so far (excludes time spent away). */
+  elapsedSeconds?: number;
   items: Record<string, unknown>;
   results: Record<string, unknown>;
   revealed: Record<string, boolean>;
   blankMarks: Record<string, boolean[]>;
+}
+
+/** Active-only clock for a lesson or test session: runs only while started and clamps OS sleep jumps. */
+export interface SessionTimer {
+  start: (now?: number) => void;
+  pause: (now?: number) => void;
+  tick: (now?: number) => number;
+  reset: (seconds?: number, now?: number) => void;
+  seconds: (now?: number) => number;
+  running: () => boolean;
+}
+
+const DEFAULT_MAX_STEP_MS = 5_000;
+
+/**
+ * Creates a timer that counts only active time inside a session.
+ * Time never accumulates while paused (e.g. left the lesson or hid the window), and any single
+ * gap larger than `maxStepMs` (such as laptop sleep) counts as at most one second.
+ */
+export function createSessionTimer(initialSeconds = 0, options?: { maxStepMs?: number }): SessionTimer {
+  const maxStepMs = options?.maxStepMs ?? DEFAULT_MAX_STEP_MS;
+  let accumulatedMs = Math.max(0, Math.floor(initialSeconds)) * 1000;
+  let lastActiveAt: number | null = null;
+
+  const step = (now: number): number => {
+    if (lastActiveAt === null) return 0;
+    const delta = now - lastActiveAt;
+    if (delta <= 0) return 0;
+    return delta > maxStepMs ? 1_000 : delta;
+  };
+
+  const advance = (now: number) => {
+    if (lastActiveAt === null) return;
+    accumulatedMs += step(now);
+    lastActiveAt = now;
+  };
+
+  return {
+    start(now = Date.now()) {
+      if (lastActiveAt === null) lastActiveAt = now;
+    },
+    pause(now = Date.now()) {
+      advance(now);
+      lastActiveAt = null;
+    },
+    tick(now = Date.now()) {
+      advance(now);
+      return Math.floor(accumulatedMs / 1000);
+    },
+    reset(seconds = 0, now = Date.now()) {
+      accumulatedMs = Math.max(0, Math.floor(seconds)) * 1000;
+      if (lastActiveAt !== null) lastActiveAt = now;
+    },
+    seconds(now = Date.now()) {
+      return Math.floor((accumulatedMs + step(now)) / 1000);
+    },
+    running() {
+      return lastActiveAt !== null;
+    },
+  };
+}
+
+/** Active seconds stored in a draft. Legacy drafts without `elapsedSeconds` start fresh at 0 instead of counting away time. */
+export function draftElapsedSeconds(draft: Pick<SessionDraft, 'elapsedSeconds'>): number {
+  if (typeof draft.elapsedSeconds !== 'number' || !Number.isFinite(draft.elapsedSeconds) || draft.elapsedSeconds < 0) {
+    return 0;
+  }
+  return Math.floor(draft.elapsedSeconds);
 }
 
 const PREFIX = 'danna:draft:';
@@ -53,6 +123,8 @@ export function isSessionDraft(value: unknown, testId: string, questionCount: nu
     (value.index as number) < questionCount &&
     typeof value.startedAt === 'number' &&
     Number.isFinite(value.startedAt) &&
+    (value.elapsedSeconds === undefined ||
+      (typeof value.elapsedSeconds === 'number' && Number.isFinite(value.elapsedSeconds) && value.elapsedSeconds >= 0)) &&
     isRecord(value.items) &&
     isRecord(value.results) &&
     isRecord(value.revealed) &&
