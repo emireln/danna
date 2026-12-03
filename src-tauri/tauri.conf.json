@@ -1,0 +1,66 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Danna",
+  "version": "3.0.0",
+  "identifier": "app.danna.desktop",
+  "build": {
+    "beforeDevCommand": "npm run web",
+    "devUrl": "http://localhost:5173",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Danna",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 1000,
+        "minHeight": 680,
+        "decorations": false,
+        "shadow": true,
+        "center": true,
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "../build/icon.ico",
+      "../build/icon.png"
+    ],
+    "resources": {
+      "../resources/tts/kokoro": "tts/kokoro"
+    },
+    "copyright": "Copyright (c) Danna",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "sidebarImage": "../build/installerSidebar.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "danna"
+        ]
+      }
+    },
+    "updater": {
+      "endpoints": [
+        "https://github.com/emireln/danna/releases/latest/download/latest.json"
+      ],
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEE3QzNDNkRDNkI4N0M5RjQKUldUMHlZZHIzTWJEcDRxTllrS2piZXdsN0lRZld4Ukg2dmh0SFNiYklacnZFdEdnMXQ4TnkyYXIK"
+    }
+  }
+}

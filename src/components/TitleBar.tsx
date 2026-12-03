@@ -92,7 +92,7 @@ export function TitleBar() {
       <Link to="/" className="wordmark" aria-label={t('Danna home')}>
         Danna
       </Link>
-      <div className="titlebar__spacer" onDoubleClick={() => windows.desktop && windows.toggle()} />
+      <div className="titlebar__spacer" data-tauri-drag-region onDoubleClick={() => windows.desktop && windows.toggle()} />
 
       {showActions && (
         <div className="titlebar__actions">

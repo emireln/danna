@@ -8,7 +8,7 @@
 //   public/favicon.webp    the browser tab icon (WebP)
 //   build/icon.png         the app icon, 1024 px (PNG)
 //   build/icon.ico         the installer and shortcut icon (several sizes)
-//   electron/assets/       window icon and tray icon (PNG; tray@2x is used on high-DPI screens)
+//   src-tauri/icons/       tray icon (PNG; tray@2x is used on high-DPI screens)
 // The app interface uses WebP for fast loading. Windows and the tray need PNG or ICO.
 // Run with: npm run icons
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -87,9 +87,8 @@ const sizes = [];
 for (const size of ICO_SIZES) sizes.push({ size, png: await appIcon(size, icon) });
 await writeFile(join(root, 'build', 'icon.ico'), encodeIco(sizes));
 
-await mkdir(join(root, 'electron', 'assets'), { recursive: true });
-await writeFile(join(root, 'electron', 'assets', 'icon.png'), await appIcon(256, icon));
-await writeFile(join(root, 'electron', 'assets', 'tray.png'), await appIcon(16, tray));
-await writeFile(join(root, 'electron', 'assets', 'tray@2x.png'), await appIcon(32, tray));
+await mkdir(join(root, 'src-tauri', 'icons'), { recursive: true });
+await writeFile(join(root, 'src-tauri', 'icons', 'tray.png'), await appIcon(16, tray));
+await writeFile(join(root, 'src-tauri', 'icons', 'tray@2x.png'), await appIcon(32, tray));
 
-console.log('Wrote the logo and icon files: src/assets, public/favicon.webp, build/, electron/assets/');
+console.log('Wrote the logo and icon files: src/assets, public/favicon.webp, build/, src-tauri/icons/');

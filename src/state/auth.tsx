@@ -1,9 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { getSupabase, requireSupabase } from '../lib/supabase';
-import { backendFor, readStoredMode, storeMode } from '../lib/session';
+import { backendFor, markWelcomed, readStoredMode, storeMode } from '../lib/session';
 import type { BackendMode, DataBackend } from '../lib/data/backend';
 import { copyProgress } from '../lib/migrate';
 import { bridge, errorText } from '../lib/bridge';
+import { bootstrapTauriMode } from '../lib/tauriBridge';
 import { deriveVault, exportVault, fromBase64, importVault, newSalt, toBase64, VAULT_STORAGE_KEY } from '../lib/vault';
 import { GOOGLE_RETURN_URL, readSignInCallback } from '../lib/googleSignIn';
 
@@ -122,12 +123,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true;
     const sb = getSupabase();
-    const stored = readStoredMode();
 
-    if (stored === 'local') {
-      enter('local', null);
-    } else if (stored === 'supabase' && sb) {
-      sb.auth.getSession().then(({ data }) => {
+    const boot = async () => {
+      let stored = readStoredMode();
+      if (!stored) {
+        const migrated = await bootstrapTauriMode();
+        if (!active) return;
+        if (migrated) {
+          storeMode(migrated);
+          markWelcomed();
+          stored = migrated;
+        }
+      }
+
+      if (stored === 'local') {
+        enter('local', null);
+      } else if (stored === 'supabase' && sb) {
+        const { data } = await sb.auth.getSession();
         if (!active) return;
         if (data.session) {
           enter('supabase', data.session.user.email ?? null);
@@ -135,10 +147,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           leave();
         }
-      });
-    } else {
-      leave();
-    }
+      } else {
+        leave();
+      }
+    };
+
+    void boot();
 
     const subscription = sb?.auth.onAuthStateChange((event, session) => {
       if (!active) return;

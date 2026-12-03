@@ -1,21 +1,21 @@
 // Runs the same scenario through the two offline backends and checks that they give the same answers:
-// the desktop backend (sqliteBackend, calling the real electron/localdb.cjs the way the app does) and the
+// the desktop backend (sqliteBackend, calling the real Rust src-tauri/src/localdb.rs via localdb_cli) and the
 // browser preview (localBackend). Ids and the stored owner are left out of the comparison, and anything
 // that depends on the current moment is written as a placeholder. A difference in a rule shows up here.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRequire } from 'node:module';
+import { spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { createServer } from 'vite';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const require = createRequire(import.meta.url);
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
-const localdbPath = join(root, 'electron', 'localdb.cjs');
-const electronPath = require.resolve('electron');
+const cliName = process.platform === 'win32' ? 'localdb_cli.exe' : 'localdb_cli';
+const cliPath = join(root, 'src-tauri', 'target', 'debug', cliName);
 // One moment for the whole run, so both backends store the same time for the run of today.
 const SCENARIO_NOW = new Date().toISOString();
 
@@ -23,19 +23,50 @@ let server;
 let createSqliteBackend;
 let createLocalBackend;
 const folders = [];
+const children = [];
 
-// A fresh desktop database in its own folder, loaded the way the app loads it.
+function serializeArg(value) {
+  if (value instanceof ArrayBuffer) return Array.from(new Uint8Array(value));
+  if (ArrayBuffer.isView(value)) return Array.from(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+  if (Array.isArray(value)) return value.map(serializeArg);
+  if (value && typeof value === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) out[k] = serializeArg(v);
+    return out;
+  }
+  return value;
+}
+
+// A fresh Rust SQLite desktop database in its own folder, driven over newline-delimited JSON.
 function freshDesktopDatabase() {
   const folder = mkdtempSync(join(tmpdir(), 'danna-parity-'));
   folders.push(folder);
-  require.cache[electronPath] = {
-    id: electronPath,
-    filename: electronPath,
-    loaded: true,
-    exports: { app: { getPath: () => folder } },
+  const child = spawn(cliPath, [join(folder, 'danna.db')], { stdio: ['pipe', 'pipe', 'inherit'] });
+  children.push(child);
+  const rl = createInterface({ input: child.stdout });
+  const waiters = [];
+  rl.on('line', (line) => {
+    const next = waiters.shift();
+    if (next) next(line);
+  });
+  return {
+    async call(method, args = []) {
+      const payload = JSON.stringify({ method, args: serializeArg(args) });
+      const raw = await new Promise((resolve, reject) => {
+        waiters.push(resolve);
+        child.stdin.write(`${payload}\n`, (err) => {
+          if (err) reject(err);
+        });
+      });
+      const parsed = JSON.parse(raw);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const val = parsed.value;
+      if ((method === 'getAvatar' || method === 'getBanner' || method === 'getLibraryFileData') && Array.isArray(val)) {
+        return new Uint8Array(val);
+      }
+      return val;
+    },
   };
-  delete require.cache[localdbPath];
-  return require(localdbPath);
 }
 
 // A stand-in for the browser's storage, one per run.
@@ -53,6 +84,16 @@ function memoryStorage() {
 }
 
 before(async () => {
+  if (!existsSync(cliPath)) {
+    const cargoBin = process.platform === 'win32' ? join(process.env.USERPROFILE || '', '.cargo', 'bin') : '';
+    const env = cargoBin ? { ...process.env, PATH: `${cargoBin};${process.env.PATH || ''}` } : process.env;
+    const res = spawnSync('cargo', ['build', '--manifest-path', 'src-tauri/Cargo.toml', '--bin', 'localdb_cli'], {
+      cwd: root,
+      env,
+      stdio: 'inherit',
+    });
+    if (res.status !== 0) throw new Error('Failed to build Rust localdb_cli for parity tests.');
+  }
   server = await createServer({ root, configFile: false, logLevel: 'silent', appType: 'custom', server: { middlewareMode: true, hmr: false } });
   ({ createSqliteBackend } = await server.ssrLoadModule('/src/lib/data/sqliteBackend.ts'));
   ({ createLocalBackend } = await server.ssrLoadModule('/src/lib/data/localBackend.ts'));
@@ -60,6 +101,14 @@ before(async () => {
 
 after(async () => {
   delete globalThis.window;
+  for (const child of children) {
+    try {
+      child.stdin.end();
+      child.kill();
+    } catch {
+      // Already exited.
+    }
+  }
   await server?.close();
   for (const folder of folders) {
     try {

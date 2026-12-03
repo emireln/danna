@@ -32,8 +32,8 @@ test('a profile without a look, or with an unknown one, is Classic', () => {
 });
 
 test('the desktop database knows the same two looks as the app', () => {
-  const localdb = readFileSync(join(root, 'electron', 'localdb.cjs'), 'utf8');
-  const declared = localdb.match(/const LOOKS = (\[[^\]]*\]);/);
-  assert.ok(declared, 'electron/localdb.cjs declares LOOKS');
-  assert.deepEqual(JSON.parse(declared[1].replace(/'/g, '"')), [...LOOKS]);
+  const localdb = readFileSync(join(root, 'src-tauri', 'src', 'localdb.rs'), 'utf8');
+  const declared = localdb.match(/const LOOKS:\s*&\[&str\]\s*=\s*&(\[[^\]]*\]);/);
+  assert.ok(declared, 'src-tauri/src/localdb.rs declares LOOKS');
+  assert.deepEqual(JSON.parse(declared[1]), [...LOOKS]);
 });

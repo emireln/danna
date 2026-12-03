@@ -10,10 +10,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const tag = `v${version}`;
 const installer = join(root, 'release', 'danna-setup-x64.exe');
-// electron-builder writes these next to the installer. The app reads latest.yml to find a newer version,
-// and the blockmap lets it download only the changed parts.
-const updateInfo = join(root, 'release', 'latest.yml');
-const blockmap = `${installer}.blockmap`;
+const latestJson = join(root, 'release', 'latest.json');
+const latestYml = join(root, 'release', 'latest.yml');
 
 const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const gh = (args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
@@ -21,7 +19,6 @@ const gh = (args) => execFileSync('gh', args, { cwd: root, encoding: 'utf8', std
 if (git(['status', '--porcelain']) !== '') {
   throw new Error('Commit or stash your changes first: the release must match a pushed commit.');
 }
-// Tags are fetched too: the notes start from the previous release tag, which a fresh clone may not have yet.
 git(['fetch', '--tags', 'origin', 'main']);
 const head = git(['rev-parse', 'HEAD']);
 if (head !== git(['rev-parse', 'origin/main'])) {
@@ -33,14 +30,15 @@ try {
   throw new Error(`A release named ${tag} already exists on GitHub.`);
 } catch (error) {
   if (String(error.message).includes('already exists')) throw error;
-  // Not published yet: continue.
 }
 
-if (!existsSync(installer) || !existsSync(updateInfo) || !existsSync(blockmap)) {
+if (!existsSync(installer) || !existsSync(latestYml)) {
   console.log(`Building ${installer} ...`);
   execSync('npm run dist', { cwd: root, stdio: 'inherit' });
 }
-for (const file of [installer, updateInfo, blockmap]) {
+const assets = [installer, latestYml];
+if (existsSync(latestJson)) assets.push(latestJson);
+for (const file of assets) {
   if (!existsSync(file)) throw new Error(`Missing ${file} after the build.`);
 }
 
@@ -58,9 +56,7 @@ const url = gh([
   'release',
   'create',
   tag,
-  installer,
-  updateInfo,
-  blockmap,
+  ...assets,
   '--target',
   head,
   '--title',

@@ -1,15 +1,18 @@
-// Bumps the app version. It runs as a pre-commit hook (see .husky/pre-commit):
+// Bumps the app version across package.json, package-lock.json, src-tauri/tauri.conf.json, and src-tauri/Cargo.toml.
+// Runs as a pre-commit hook (see .husky/pre-commit):
 //  - On every commit the patch number goes up by one, and the new version is staged.
 //  - If the commit already changes the version by hand, that version is kept.
 //  - Manual bumps: `npm run bump -- minor` or `npm run bump -- major` (lower numbers reset).
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PACKAGE = join(root, 'package.json');
 const LOCK = join(root, 'package-lock.json');
+const TAURI_CONF = join(root, 'src-tauri', 'tauri.conf.json');
+const CARGO_TOML = join(root, 'src-tauri', 'Cargo.toml');
 
 const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
@@ -29,6 +32,18 @@ function writeVersion(next) {
   lock.version = next;
   if (lock.packages && lock.packages['']) lock.packages[''].version = next;
   writeFileSync(LOCK, `${JSON.stringify(lock, null, 2)}\n`);
+
+  if (existsSync(TAURI_CONF)) {
+    const conf = JSON.parse(readFileSync(TAURI_CONF, 'utf8'));
+    conf.version = next;
+    writeFileSync(TAURI_CONF, `${JSON.stringify(conf, null, 2)}\n`);
+  }
+
+  if (existsSync(CARGO_TOML)) {
+    const cargo = readFileSync(CARGO_TOML, 'utf8');
+    const updated = cargo.replace(/^version = "[^"]+"$/m, `version = "${next}"`);
+    writeFileSync(CARGO_TOML, updated);
+  }
 }
 
 const argument = process.argv[2];
@@ -54,7 +69,10 @@ if (argument === 'minor' || argument === 'major') {
   } else {
     const next = bump(staged, 'patch');
     writeVersion(next);
-    execFileSync('git', ['add', 'package.json', 'package-lock.json'], { cwd: root });
+    const files = ['package.json', 'package-lock.json'];
+    if (existsSync(TAURI_CONF)) files.push('src-tauri/tauri.conf.json');
+    if (existsSync(CARGO_TOML)) files.push('src-tauri/Cargo.toml');
+    execFileSync('git', ['add', ...files], { cwd: root });
     console.log(`Version ${staged} -> ${next}`);
   }
 }

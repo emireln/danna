@@ -6,7 +6,6 @@ import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { createRequire } from 'node:module';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let server;
@@ -149,18 +148,4 @@ test('the lessons, tests, passages and announcements read in Portuguese', async 
   } finally {
     i18n.setLang('en');
   }
-});
-
-test('the desktop shell follows the app language, else the system language', () => {
-  const requireCjs = createRequire(import.meta.url);
-  const shell = requireCjs(join(root, 'electron', 'i18n.cjs'));
-  assert.equal(shell.shellLanguage('pt', 'en-US'), 'pt');
-  assert.equal(shell.shellLanguage('en', 'pt-BR'), 'en');
-  assert.equal(shell.shellLanguage(null, 'pt-BR'), 'pt');
-  assert.equal(shell.shellLanguage(null, 'fr-FR'), 'en');
-  assert.equal(shell.shellLanguage(undefined, undefined), 'en');
-  for (const language of ['en', 'pt']) {
-    for (const key of ['open', 'learn', 'review', 'quit', 'hint']) assert.ok(shell.shellText(language)[key], `${language}.${key}`);
-  }
-  assert.notEqual(shell.shellText('pt').quit, shell.shellText('en').quit);
 });

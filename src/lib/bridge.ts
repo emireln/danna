@@ -1,6 +1,7 @@
 // Typed access to the desktop bridge. In a plain browser `bridge` is null, and the
 // features that need the desktop app say so in friendly words.
 import type { AIConnection, AIModel, AISelection, ChatMessage, Provider } from './types';
+import { createTauriBridge, isTauriHost } from './tauriBridge';
 
 export interface AppInfo {
   version: string;
@@ -230,7 +231,8 @@ declare global {
   }
 }
 
-export const bridge: DannaBridge | null = typeof window !== 'undefined' && window.danna ? window.danna : null;
+export const bridge: DannaBridge | null =
+  typeof window !== 'undefined' ? (window.danna ?? (isTauriHost() ? createTauriBridge() : null)) : null;
 
 // Errors from the desktop side that are safe to show carry this marker.
 const USER_MARK = '@@user@@';

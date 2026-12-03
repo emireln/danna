@@ -1,22 +1,22 @@
 {
   "name": "danna",
   "productName": "Danna",
-  "version": "2.9.35",
+  "version": "3.0.0",
   "description": "Danna: an English learning desktop app, from A1 to C1, with an optional TOEFL warm-up, AI tutoring, roadmaps and friends.",
   "private": true,
   "type": "module",
-  "main": "electron/main.cjs",
   "scripts": {
-    "dev": "concurrently -k -n web,app -c blue,green \"vite --port 5173 --strictPort\" \"wait-on tcp:5173 && cross-env DANNA_DEV_URL=http://localhost:5173 electron .\"",
+    "dev": "node scripts/dev.mjs",
     "web": "vite --port 5173 --strictPort",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"tests/*.test.mjs\" \"supabase/tests/*.test.mjs\" \"worker/storage/test/*.test.mjs\"",
+    "test": "node --test \"tests/*.test.mjs\" \"supabase/tests/*.test.mjs\" \"worker/storage/test/*.test.mjs\" && node scripts/test-rust.mjs",
+    "test:rust": "node scripts/test-rust.mjs",
     "test:sync": "node --test tests/migrate.test.mjs",
     "test:db": "node --test supabase/tests/policies.test.mjs",
     "build": "tsc --noEmit && vite build",
-    "start": "electron .",
+    "start": "node scripts/start.mjs",
     "icons": "node scripts/make-icons.mjs",
-    "dist": "npm run tts:fetch && npm run build && electron-builder --win nsis --x64 --publish never",
+    "dist": "node scripts/dist.mjs",
     "bump": "node scripts/bump-version.mjs",
     "tts:fetch": "node scripts/fetch-tts-model.mjs",
     "release": "node scripts/release.mjs",
@@ -33,10 +33,9 @@
     "@fontsource-variable/unbounded": "^5.3.0",
     "@met4citizen/talkinghead": "1.8.2",
     "@supabase/supabase-js": "^2.119.0",
-    "electron-updater": "^6.8.11",
+    "@tauri-apps/api": "^2.13.0",
     "framer-motion": "^14.12.0",
     "lucide-react": "^1.72.0",
-    "onnxruntime-node": "1.21.0",
     "pdfjs-dist": "^6.5.438",
     "phonemizer": "1.2.1",
     "react": "^19.3.1",
@@ -47,97 +46,16 @@
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.16",
+    "@tauri-apps/cli": "^2.13.0",
     "@types/node": "^24.0.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
-    "concurrently": "^10.0.7",
-    "cross-env": "^10.1.0",
-    "electron": "^45.3.0",
-    "electron-builder": "^26.18.0",
     "husky": "^9.1.7",
     "sharp": "^0.35.5",
     "simple-icons": "^16.37.0",
     "typescript": "~5.9.3",
-    "vite": "^8.3.8",
-    "wait-on": "^9.5.1"
-  },
-  "build": {
-    "appId": "app.danna.desktop",
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "emireln",
-        "repo": "danna",
-        "releaseType": "release"
-      }
-    ],
-    "productName": "Danna",
-    "copyright": "Copyright (c) Danna",
-    "protocols": [
-      {
-        "name": "Danna",
-        "schemes": [
-          "danna"
-        ]
-      }
-    ],
-    "electronFuses": {
-      "runAsNode": false,
-      "enableCookieEncryption": true,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "onlyLoadAppFromAsar": true,
-      "grantFileProtocolExtraPrivileges": false
-    },
-    "directories": {
-      "output": "release",
-      "buildResources": "build"
-    },
-    "files": [
-      "dist/**/*",
-      "electron/**/*",
-      "package.json",
-      "!node_modules/onnxruntime-node/bin/napi-v3/darwin/**",
-      "!node_modules/onnxruntime-node/bin/napi-v3/linux/**",
-      "!node_modules/onnxruntime-node/bin/napi-v3/win32/arm64/**",
-      "!node_modules/onnxruntime-node/script/**"
-    ],
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "icon": "build/icon.ico",
-      "artifactName": "danna-setup-${arch}.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "Danna",
-      "uninstallDisplayName": "Danna",
-      "installerSidebar": "build/installerSidebar.bmp",
-      "uninstallerSidebar": "build/uninstallerSidebar.bmp"
-    },
-    "extraResources": [
-      {
-        "from": "resources/tts",
-        "to": "tts",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
-    "asarUnpack": [
-      "node_modules/onnxruntime-node/**/*"
-    ]
+    "vite": "^8.3.8"
   }
 }

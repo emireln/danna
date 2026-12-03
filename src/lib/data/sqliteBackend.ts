@@ -9,6 +9,9 @@ const ONLINE_ONLY = 'This is available with an online account.';
 
 export function createSqliteBackend(bridge: DannaBridge): DataBackend {
   const call = <T>(method: string, args: unknown[] = []): Promise<T> => bridge.local.call<T>(method, args);
+  const callVoid = async (method: string, args: unknown[] = []): Promise<void> => {
+    await bridge.local.call(method, args);
+  };
 
   return {
     mode: 'local',
@@ -44,22 +47,22 @@ export function createSqliteBackend(bridge: DannaBridge): DataBackend {
     listDecks: () => call<DeckRow[]>('listDecks'),
     createDeck: (input: NewDeck) => call<DeckRow>('createDeck', [input]),
     updateDeck: (id: string, patch: DeckPatch) => call<DeckRow>('updateDeck', [id, patch]),
-    deleteDeck: (id: string) => call<void>('deleteDeck', [id]),
+    deleteDeck: (id: string) => callVoid('deleteDeck', [id]),
     listCards: (deckId: string) => call<CardRow[]>('listCards', [deckId]),
     createCards: (deckId: string, rows: NewCard[]) => call<CardRow[]>('createCards', [deckId, rows]),
     updateCard: (id: string, patch: CardPatch) => call<CardRow>('updateCard', [id, patch]),
-    deleteCard: (id: string) => call<void>('deleteCard', [id]),
+    deleteCard: (id: string) => callVoid('deleteCard', [id]),
     listDueCards: (now: string, limit: number) => call<CardRow[]>('listDueCards', [now, limit]),
 
     getSkillScores: () => call<Partial<Record<Skill, number>>>('getSkillScores'),
-    setSkillScores: (scores) => call<void>('setSkillScores', [scores]),
+    setSkillScores: (scores) => callVoid('setSkillScores', [scores]),
 
     listLessonProgress: () => call<LessonProgressRow[]>('listLessonProgress'),
-    upsertLessonProgress: (row: LessonProgressRow) => call<void>('upsertLessonProgress', [row]),
-    upsertLessonProgressMany: (rows: LessonProgressRow[]) => call<void>('upsertLessonProgressMany', [rows]),
+    upsertLessonProgress: (row: LessonProgressRow) => callVoid('upsertLessonProgress', [row]),
+    upsertLessonProgressMany: (rows: LessonProgressRow[]) => callVoid('upsertLessonProgressMany', [rows]),
 
     listReviewItems: () => call<ReviewRow[]>('listReviewItems'),
-    upsertReviewItems: (rows: ReviewRow[]) => call<void>('upsertReviewItems', [rows]),
+    upsertReviewItems: (rows: ReviewRow[]) => callVoid('upsertReviewItems', [rows]),
 
     listMyTests: () => call<TestRow[]>('listMyTests'),
     getTest: (id: string) => call<TestRow | null>('getTest', [id]),
@@ -90,11 +93,11 @@ export function createSqliteBackend(bridge: DannaBridge): DataBackend {
       const data = await input.blob.arrayBuffer();
       return call<LibraryFileRow>('updateLibraryFile', [id, { data, extracted_text: input.extracted_text }]);
     },
-    deleteLibraryFile: (id: string) => call<void>('deleteLibraryFile', [id]),
+    deleteLibraryFile: (id: string) => callVoid('deleteLibraryFile', [id]),
     listLibraryLinks: () => call<LibraryLinkRow[]>('listLibraryLinks'),
     addLibraryLink: (input: NewLibraryLink) => call<LibraryLinkRow>('insertLibraryLink', [input]),
     updateLibraryLink: (id: string, patch: LibraryLinkPatch) => call<LibraryLinkRow>('updateLibraryLink', [id, patch]),
-    deleteLibraryLink: (id: string) => call<void>('deleteLibraryLink', [id]),
+    deleteLibraryLink: (id: string) => callVoid('deleteLibraryLink', [id]),
 
     listFriends: async () => [],
     searchPeople: async () => [],
@@ -127,10 +130,10 @@ export function createSqliteBackend(bridge: DannaBridge): DataBackend {
     createTutorChat: (record) => call<TutorChatRow>('createTutorChat', [record?.id, record?.created_at, record?.mode ?? null]),
     renameTutorChat: (id, title) => call<TutorChatRow>('renameTutorChat', [id, title]),
     setTutorChatArchived: (id, archived) => call<TutorChatRow>('setTutorChatArchived', [id, archived]),
-    deleteTutorChat: (id) => call<void>('deleteTutorChat', [id]),
+    deleteTutorChat: (id) => callVoid('deleteTutorChat', [id]),
     searchTutorChats: (query) => call<string[]>('searchTutorChats', [query]),
     listTutor: (chatId, limit = 40) => call<TutorRow[]>('listTutor', [chatId, limit]),
-    deleteTutorMessage: (id) => call<void>('deleteTutorMessage', [id]),
+    deleteTutorMessage: (id) => callVoid('deleteTutorMessage', [id]),
     addTutor: (chatId, role, content, record) =>
       call<TutorRow>('addTutor', [chatId, role, content, record?.id, record?.created_at, record?.attachments ?? []]),
   };
