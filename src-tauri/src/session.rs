@@ -15,7 +15,7 @@ pub fn file_path() -> PathBuf {
 
 fn check_key(key: &str) -> AppResult<()> {
     static KEY_RE: OnceLock<Regex> = OnceLock::new();
-    let re = KEY_RE.get_or_init(|| Regex::new(r"^danna\.[a-z]{2,30}$").unwrap());
+    let re = KEY_RE.get_or_init(|| Regex::new(r"^danna\.[a-z0-9._-]{2,60}$").unwrap());
     if !re.is_match(key) {
         return Err(AppError::internal("Unknown session value."));
     }

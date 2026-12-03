@@ -4,15 +4,15 @@ import react from '@vitejs/plugin-react';
 // Writes a Content-Security-Policy into index.html. Development needs inline
 // scripts for React Fast Refresh; production allows only the bundled scripts.
 function securityPolicy(options: { dev: boolean; supabaseUrl: string; storageUrl: string }): Plugin {
-  // The app may contact only its own project address. No wildcard hosts.
+  // The app may contact only its own project address and Tauri's local IPC origin. No wildcard hosts.
   // blob: is read by the 3D loader for the textures of the coach models; the app creates those blob addresses itself.
-  const connect = ["'self'", 'blob:'];
+  const connect = ["'self'", 'blob:', 'ipc:', 'http://ipc.localhost', 'https://ipc.localhost'];
   const images = ["'self'", 'data:', 'blob:'];
   if (options.supabaseUrl) {
     try {
-      const origin = new URL(options.supabaseUrl).origin;
-      connect.push(origin);
-      images.push(origin); // banner images come from the project's storage
+      const parsed = new URL(options.supabaseUrl);
+      connect.push(parsed.origin, `wss://${parsed.host}`);
+      images.push(parsed.origin); // banner images come from the project's storage
     } catch {
       // An invalid URL is reported by the app at runtime; the policy keeps the defaults.
     }
