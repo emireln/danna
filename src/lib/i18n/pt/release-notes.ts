@@ -1,6 +1,12 @@
-// The release notes in Portuguese (2.1.0 to 2.9.0): each key is a bullet of the What's new page, in the same words as
+// The release notes in Portuguese (2.1.0 to 3.0.0): each key is a bullet of the What's new page, in the same words as
 // src/content/announcements.ts, without the leading dash.
 export const RELEASE_NOTES_PT: Record<string, string> = {
+  'Rebuilt in Rust with Tauri v2: faster launch, lower memory usage and a much smaller installer (about 77 MB instead of 240 MB).':
+    'Reconstruído em Rust com Tauri v2: abertura mais rápida, menos uso de memória e um instalador bem menor (cerca de 77 MB em vez de 240 MB).',
+  'Built-in voices, local storage, AI keys and updates now run natively on Windows while keeping the same interface, animations and lessons.':
+    'As vozes integradas, o banco local, as chaves de IA e as atualizações agora rodam de forma nativa no Windows, mantendo a mesma interface, animações e lições.',
+  'All your existing progress, decks, library files and AI keys carry over automatically.':
+    'Todo o seu progresso, baralhos, arquivos da biblioteca e chaves de IA continuam disponíveis automaticamente.',
   'Google sign-in keeps waiting when Danna restarts, and says so when a return cannot be used.':
     'O login com o Google continua aguardando quando o Danna reinicia, e avisa quando uma volta não pode ser usada.',
   'Frontend adjustments and bug fixes.': 'Ajustes no visual e correções de bugs.',

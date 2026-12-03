@@ -16,6 +16,23 @@ export const LOCAL_ANNOUNCEMENTS: AnnouncementRow[] = [
     created_at: '2026-11-01T09:00:00Z',
   },
   {
+    id: 'local-release-300',
+    kind: 'release_note',
+    title: 'Danna 3.0.0',
+    body: [
+      '- Rebuilt in Rust with Tauri v2: faster launch, lower memory usage and a much smaller installer (about 77 MB instead of 240 MB).',
+      '- Built-in voices, local storage, AI keys and updates now run natively on Windows while keeping the same interface, animations and lessons.',
+      '- All your existing progress, decks, library files and AI keys carry over automatically.',
+    ].join('\n'),
+    version: '3.0.0',
+    image_url: null,
+    cta_label: null,
+    cta_url: null,
+    accent: 'blue',
+    priority: 0,
+    created_at: '2026-12-03T14:25:00Z',
+  },
+  {
     id: 'local-release-2924',
     kind: 'release_note',
     title: 'Danna 2.9.24',
