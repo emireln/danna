@@ -9,6 +9,7 @@ import { useT } from '../lib/i18n/react';
 import { activeStreak, formatLongDate, levelInfo } from '../lib/progress';
 import { shownName } from '../lib/names';
 import { overallReport, type SkillLine } from '../lib/overallReport';
+import { effectiveProgress } from '../lib/roadmap';
 import { PLAN_COLORS, TIPS, adviceFor } from '../lib/reportText';
 import { studyPlan } from '../lib/scoring';
 import { downloadBlob, drawReportPicture, reportFileName } from '../lib/reportImage';
@@ -49,9 +50,13 @@ export function ProfileReportScreen() {
     };
   }, [backend]);
 
+  const effectiveLessons = useMemo(
+    () => [...effectiveProgress(lessons ?? [], profile?.level).values()],
+    [lessons, profile?.level],
+  );
   const report = useMemo(
-    () => overallReport({ skills, attempts: attempts ?? [], lessons: lessons ?? [] }),
-    [skills, attempts, lessons],
+    () => overallReport({ skills, attempts: attempts ?? [], lessons: effectiveLessons }),
+    [skills, attempts, effectiveLessons],
   );
 
   if (!profile) return null;

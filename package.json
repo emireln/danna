@@ -1,7 +1,7 @@
 {
   "name": "danna",
   "productName": "Danna",
-  "version": "2.9.29",
+  "version": "2.9.30",
   "description": "Danna: an English learning desktop app, from A1 to C1, with an optional TOEFL warm-up, AI tutoring, roadmaps and friends.",
   "private": true,
   "type": "module",
@@ -114,7 +114,7 @@
         }
       ],
       "icon": "build/icon.ico",
-      "artifactName": "danna-setup-${version}-${arch}.${ext}"
+      "artifactName": "danna-setup-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,

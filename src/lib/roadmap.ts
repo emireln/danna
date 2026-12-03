@@ -28,7 +28,7 @@ export function nodeStates(progress: Map<string, LessonProgressRow>): NodeInfo[]
   });
 }
 
-export function progressMap(rows: LessonProgressRow[]): Map<string, LessonProgressRow> {
+export function progressMap(rows: readonly LessonProgressRow[]): Map<string, LessonProgressRow> {
   return new Map(rows.map((row) => [row.lesson_id, row]));
 }
 
@@ -42,4 +42,31 @@ export function placementRows(level: Level): LessonProgressRow[] {
     attempts: 0,
     completed_at: new Date().toISOString(),
   }));
+}
+
+/**
+ * Stored progress with below-level placement applied at read time. Lessons added after setup (or after raising a level)
+ * count as done without overwriting real stars, scores, attempts or completion dates.
+ */
+export function effectiveProgress(
+  rows: readonly LessonProgressRow[],
+  level: Level | null | undefined,
+): Map<string, LessonProgressRow> {
+  const map = progressMap(rows);
+  if (!level) return map;
+  for (const placed of placementRows(level)) {
+    const existing = map.get(placed.lesson_id);
+    if (!existing) {
+      map.set(placed.lesson_id, placed);
+    } else {
+      map.set(placed.lesson_id, {
+        lesson_id: existing.lesson_id,
+        stars: Math.max(existing.stars, placed.stars),
+        best_pct: Math.max(existing.best_pct, placed.best_pct),
+        attempts: existing.attempts,
+        completed_at: existing.completed_at ?? placed.completed_at,
+      });
+    }
+  }
+  return map;
 }

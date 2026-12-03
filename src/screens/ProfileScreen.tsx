@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BookOpen, Camera, ChartColumn, ClipboardCheck, Flame, Image as ImageIcon, Pencil, Settings2, Shuffle, Target, Trash2, Zap } from 'lucide-react';
 import { Avatar, Empty, Field, FeatureCard, ProgressBar, SectionTitle, Sheet, Skeleton, Spinner } from '../components/ui';
@@ -17,6 +17,7 @@ import { AchievementGrid } from '../components/AchievementGrid';
 import { LEAGUE_DAYS } from '../lib/league';
 import { SAVED_WORDS_NAMES } from '../lib/deck';
 import { achievementsOf, statsOf } from '../lib/achievements';
+import { effectiveProgress } from '../lib/roadmap';
 import { lookOf } from '../lib/look';
 import { shownName } from '../lib/names';
 import { useAuth } from '../state/auth';
@@ -68,6 +69,10 @@ export function ProfileScreen() {
     };
   }, [backend]);
   const { profile, patchProfile, pictureUrl, changePicture, bannerUrl, changeBanner } = useAppData();
+  const effectiveLessons = useMemo(
+    () => [...effectiveProgress(lessons, profile?.level).values()],
+    [lessons, profile?.level],
+  );
   const look = lookOf(profile);
   const { notify } = useToast();
   const [attempts, setAttempts] = useState<AttemptRow[] | null>(null);
@@ -357,7 +362,7 @@ export function ProfileScreen() {
           userId={profile.id}
         />
         <AchievementGrid
-          items={achievementsOf(statsOf({ profile, lessons, runs: recentRuns, decks: deckCounts.decks, savedWords: deckCounts.savedWords }))}
+          items={achievementsOf(statsOf({ profile, lessons: effectiveLessons, runs: recentRuns, decks: deckCounts.decks, savedWords: deckCounts.savedWords }))}
         />
         <FeatureCard
           icon={<ChartColumn />}

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 const tag = `v${version}`;
-const installer = join(root, 'release', `danna-setup-${version}-x64.exe`);
+const installer = join(root, 'release', 'danna-setup-x64.exe');
 // electron-builder writes these next to the installer. The app reads latest.yml to find a newer version,
 // and the blockmap lets it download only the changed parts.
 const updateInfo = join(root, 'release', 'latest.yml');
@@ -66,6 +66,6 @@ const url = gh([
   '--title',
   `Danna ${version}`,
   '--notes',
-  `${notes}\n\nWindows installer: danna-setup-${version}-x64.exe`,
+  `${notes}\n\nWindows installer: danna-setup-x64.exe`,
 ]);
 console.log(`Released: ${url}`);

@@ -11,7 +11,7 @@ import { Badge, FeatureCard, Notice, PageHeader, Skeleton } from '../components/
 import { Select } from '../components/Pickers';
 import { useAuth } from '../state/auth';
 import { useAppData } from '../state/appData';
-import { nodeStates, progressMap as indexProgress } from '../lib/roadmap';
+import { effectiveProgress, nodeStates } from '../lib/roadmap';
 import { isLevelReportRemoved, rememberLevelReportRemoved } from '../lib/levelReport';
 import { bandFor, toeflRange } from '../lib/scoring';
 import { SKILL_LABEL, type AttemptRow, type LessonProgressRow, type ReviewRow, type Skill } from '../lib/types';
@@ -103,7 +103,7 @@ export function TodayScreen() {
     };
   }, [backend]);
 
-  const nodes = useMemo(() => nodeStates(indexProgress(progress ?? [])), [progress]);
+  const nodes = useMemo(() => nodeStates(effectiveProgress(progress ?? [], profile?.level)), [progress, profile?.level]);
   const dueNow = reviews.filter((item) => new Date(item.due_at).getTime() <= Date.now()).length;
   // Today's goal and quests, from the runs saved today (local time, as the streak counts days).
   const activity = useMemo(() => dayActivity(recent, localDate()), [recent]);

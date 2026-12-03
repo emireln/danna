@@ -7,7 +7,7 @@ import { keepAnswer, lastAnswer } from '../lib/cache';
 import { errorText } from '../lib/bridge';
 import { tn } from '../lib/i18n';
 import { useT } from '../lib/i18n/react';
-import { nodeStates, progressMap, type NodeInfo } from '../lib/roadmap';
+import { effectiveProgress, nodeStates, type NodeInfo } from '../lib/roadmap';
 import type { LessonProgressRow, Skill } from '../lib/types';
 import { useAuth } from '../state/auth';
 import { useAppData } from '../state/appData';
@@ -52,7 +52,7 @@ export function RoadmapScreen() {
     };
   }, [backend]);
 
-  const nodes = useMemo(() => nodeStates(progressMap(progress ?? [])), [progress]);
+  const nodes = useMemo(() => nodeStates(effectiveProgress(progress ?? [], profile?.level)), [progress, profile?.level]);
   const done = nodes.filter((node) => node.state === 'done').length;
 
   return (

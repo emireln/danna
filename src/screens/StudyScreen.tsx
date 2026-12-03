@@ -11,7 +11,7 @@ import { errorText } from '../lib/bridge';
 import { keepAnswer, lastAnswer } from '../lib/cache';
 import { tn } from '../lib/i18n';
 import { useT } from '../lib/i18n/react';
-import { progressMap } from '../lib/roadmap';
+import { effectiveProgress } from '../lib/roadmap';
 import { SKILLS, SKILL_LABEL, type LessonProgressRow, type Skill, type TestRow } from '../lib/types';
 import { useAI } from '../state/ai';
 import { useAppData } from '../state/appData';
@@ -27,6 +27,7 @@ interface SelfStudyData {
 
 function useSelfStudyData() {
   const { backend } = useAuth();
+  const { profile } = useAppData();
   // What Self study showed last time, so its sections are there at once while the newest progress is checked.
   const [remembered] = useState(() => lastAnswer<SelfStudyData>('self-study', backend));
   const [progress, setProgress] = useState<LessonProgressRow[] | null>(remembered?.progress ?? null);
@@ -54,7 +55,7 @@ function useSelfStudyData() {
     };
   }, [backend]);
 
-  const map = useMemo(() => progressMap(progress ?? []), [progress]);
+  const map = useMemo(() => effectiveProgress(progress ?? [], profile?.level), [progress, profile?.level]);
   return { progress, tests, map, loadError };
 }
 
